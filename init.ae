@@ -1,102 +1,46 @@
-# AURA — Aether Unified Runtime Architecture
-#
-# 可直接通过 `aether install https://github.com/umouyoumou-del/AURA` 安装，
-# 并在 Aether 代码中用 `import AURA`（或 `--as aura` 后 `import aura`）导入使用。
-#
-# 提供统一的高性能 CPU 算子接口（GEMM、INT8 量化线性层、RMSNorm、SwiGLU MoE、Softmax），
-# 底层调用 Aether 原生多核张量运行时，同时仓库内提供同 ABI 的 C99/SIMD 动态库 `libaura`
-# （支持 AVX-512F / AVX2+FMA / SSE4.2 / ARM NEON 运行时自动派发）。
+# AURA (Aether Unified Runtime Architecture) v0.3.0
+# Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
+# When libaura.so is present, Aether runtime automatically routes linear/softmax/SDPA/SiLU
+# zero-copy into libaura.so (SSE2/SSE4.2/AVX/AVX2/AVX-512/VNNI/NEON/SVE/RVV/LSX).
 
 import tensor
 from tensor import Tensor
 from tensor import QTensor
 
-
 def version() -> str:
     return "0.3.0"
 
+def native_available() -> bool:
+    return tensor.aura_available()
 
 def info() -> str:
-    return "AURA 0.3.0 (Aether Unified Runtime Architecture) | " + tensor.device_info()
+    if tensor.aura_available():
+        return tensor.aura_info()
+    return "AURA 0.3.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
-
-# ===== 稠密与归一化算子（CPU 统一入口） =====
-
-def gemm(a: Tensor, b: Tensor) -> Tensor:
-    return a.cpu().matmul(b.cpu())
-
-
-def linear(x: Tensor, weight: Tensor, bias: Tensor? = null) -> Tensor:
-    if bias == null:
-        return tensor.linear(x.cpu(), weight.cpu())
-    return tensor.linear(x.cpu(), weight.cpu(), bias.cpu())
-
+def set_threads(n: int) -> int:
+    return tensor.aura_set_threads(n)
 
 def rmsnorm(x: Tensor, weight: Tensor, eps: float = 1e-6) -> Tensor:
-    return tensor.rms_norm(x.cpu(), weight.cpu(), eps)
-
-
-def silu_mul(gate: Tensor, up: Tensor) -> Tensor:
-    return gate.cpu().silu() * up.cpu()
-
+    return tensor.rms_norm(x, weight, eps)
 
 def softmax(x: Tensor, dim: int = -1) -> Tensor:
-    return x.cpu().softmax(dim)
+    return x.softmax(dim)
 
+def silu_mul(gate: Tensor, up: Tensor) -> Tensor:
+    return tensor.aura_silu_mul(gate, up)
 
-# ===== INT8 量化算子（Q8_0 风格低比特 CPU 推理） =====
+def sdpa(q: Tensor, k: Tensor, v: Tensor, causal: bool = true) -> Tensor:
+    return tensor.aura_sdpa(q, k, v, causal)
 
-def quantize_q8(weight: Tensor) -> QTensor:
-    return tensor.quantize_int8(weight.cpu(), "cpu")
-
-
-def gemv_q8(x: Tensor, weight_q8: QTensor) -> Tensor:
-    return tensor.linear_q8(x.cpu(), weight_q8)
-
-
-# ===== 融合 SwiGLU / MoE 专家算子 =====
-
-def swiglu(x: Tensor, w_gate: Tensor, w_up: Tensor, w_down: Tensor) -> Tensor:
-    xc = x.cpu()
-    g = tensor.linear(xc, w_gate.cpu())
-    u = tensor.linear(xc, w_up.cpu())
-    h = g.silu() * u
-    return tensor.linear(h, w_down.cpu())
-
-
-def swiglu_q8(x: Tensor, w_gate_q8: QTensor, w_up_q8: QTensor, w_down_q8: QTensor) -> Tensor:
-    xc = x.cpu()
-    g = tensor.linear_q8(xc, w_gate_q8)
-    u = tensor.linear_q8(xc, w_up_q8)
-    h = g.silu() * u
-    return tensor.linear_q8(h, w_down_q8)
-
-
-# ===== 高层可复用模块 =====
+def linear(x: Tensor, weight: Tensor, bias: Tensor? = null) -> Tensor:
+    return tensor.linear(x, weight, bias)
 
 class LinearQ8:
     weight: QTensor
-    in_features: int
-    out_features: int
 
-    def __init__(self, weight: Tensor):
-        self.out_features = weight.size(0)
-        self.in_features = weight.size(1)
-        self.weight = quantize_q8(weight)
+    def __init__(self, weight_f32: Tensor):
+        self.weight = tensor.quantize_int8(weight_f32)
 
     def forward(self, x: Tensor) -> Tensor:
-        return gemv_q8(x, self.weight)
-
-
-class MoEExpertQ8:
-    gate: QTensor
-    up: QTensor
-    down: QTensor
-
-    def __init__(self, w_gate: Tensor, w_up: Tensor, w_down: Tensor):
-        self.gate = quantize_q8(w_gate)
-        self.up = quantize_q8(w_up)
-        self.down = quantize_q8(w_down)
-
-    def forward(self, x: Tensor) -> Tensor:
-        return swiglu_q8(x, self.gate, self.up, self.down)
+        return tensor.linear_q8(x, self.weight)
