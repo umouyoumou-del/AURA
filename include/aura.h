@@ -1,14 +1,12 @@
 /*
- * AURA: Aether Unified Runtime Architecture (C99 ABI)
+ * AURA v0.3: Aether Unified Runtime Architecture (C99 ABI)
  *
- * Universal multi-ISA CPU operator library covering >99% of modern & legacy CPUs:
- * - x86_64: AVX-512F > AVX2+FMA > AVX > SSE4.2 > SSE2 (runtime CPUID dispatch)
- * - ARM64 : SVE > NEON+DotProd > NEON (Apple Silicon, Graviton, Kunpeng, Snapdragon)
- * - RISC-V: RVV 1.0 (vector-length-agnostic)
- * - LoongArch64: LSX (128-bit SIMD)
+ * Universal multi-ISA CPU operator library covering >99% of CPUs:
+ * - x86_64: AVX-512 VNNI > AVX-512F > AVX2+FMA > AVX > SSE4.2 > SSE2
+ * - ARM64 : SVE > NEON+DotProd > NEON
+ * - RISC-V: RVV 1.0
+ * - LoongArch64: LSX
  * - Universal fallback: 4x4 register-tiled portable OpenMP scalar
- *
- * Runtime override: set env `AURA_FORCE_ISA=<name>` or call `aura_select_isa()`.
  */
 #ifndef AURA_H
 #define AURA_H
@@ -32,30 +30,30 @@ typedef enum {
     AURA_ISA_AVX          = 3,
     AURA_ISA_AVX2_FMA     = 4,
     AURA_ISA_AVX512F      = 5,
-    AURA_ISA_NEON         = 6,
-    AURA_ISA_NEON_DOTPROD = 7,
-    AURA_ISA_SVE          = 8,
-    AURA_ISA_RVV          = 9,
-    AURA_ISA_LOONG_LSX    = 10
+    AURA_ISA_AVX512_VNNI  = 6,
+    AURA_ISA_NEON         = 7,
+    AURA_ISA_NEON_DOTPROD = 8,
+    AURA_ISA_SVE          = 9,
+    AURA_ISA_RVV          = 10,
+    AURA_ISA_LOONG_LSX    = 11
 } aura_isa_t;
 
 typedef struct {
-    int isa;              /* active aura_isa_t */
-    const char* isa_name; /* e.g. "avx512f", "avx2_fma", "avx", "sse42", "sse2", "neon", "sve", "rvv", "lsx", "scalar_omp" */
-    const char* arch;     /* "x86_64", "arm64", "riscv64", "loongarch64", "generic" */
-    uint32_t isa_mask;    /* bitmask of (1u << aura_isa_t) supported by this CPU */
+    int isa;
+    const char* isa_name;
+    const char* arch;
+    uint32_t isa_mask;
     int logical_cores;
     int active_threads;
 } aura_info_t;
 
 /* Hardware info, ISA selection & thread control */
 AURA_API void aura_info(aura_info_t* out);
-AURA_API int  aura_select_isa(int isa); /* returns 0 on success, -1 if unsupported on this CPU */
+AURA_API int  aura_select_isa(int isa);
 AURA_API const char* aura_isa_name(int isa);
 AURA_API int  aura_set_threads(int num_threads);
 
 /* Dense & LLM FP32 operators */
-/* C[M, N] = A[M, K] @ B[N, K]^T */
 AURA_API void aura_gemm_f32(
     const float* A, const float* B, float* C,
     int M, int N, int K);
@@ -72,10 +70,21 @@ AURA_API void aura_softmax_f32(
     const float* x, float* out,
     int rows, int cols);
 
-/* In-place RoPE on [tokens, heads, head_dim] */
 AURA_API void aura_rope_f32(
     float* x, const float* cos_tab, const float* sin_tab,
     int tokens, int heads, int head_dim);
+
+/* FlashAttention / GQA Scaled Dot-Product Attention (online softmax, O(head_dim) scratch)
+ * Q: [q_len, n_heads, head_dim]
+ * K: [kv_len, n_kv_heads, head_dim]
+ * V: [kv_len, n_kv_heads, head_dim]
+ * O: [q_len, n_heads, head_dim]
+ * scale <= 0 uses 1/sqrt(head_dim).
+ */
+AURA_API void aura_sdpa_f32(
+    const float* Q, const float* K, const float* V, float* O,
+    int q_len, int kv_len, int n_heads, int n_kv_heads, int head_dim,
+    float scale, int is_causal);
 
 /* Quantized LLM operators (GGUF Q8_0 & Q4_K) */
 AURA_API void aura_quantize_q8_0(

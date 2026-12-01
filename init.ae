@@ -13,11 +13,11 @@ from tensor import QTensor
 
 
 def version() -> str:
-    return "0.2.0"
+    return "0.3.0"
 
 
 def info() -> str:
-    return "AURA 0.2.0 (Aether Unified Runtime Architecture) | " + tensor.device_info()
+    return "AURA 0.3.0 (Aether Unified Runtime Architecture) | " + tensor.device_info()
 
 
 # ===== 稠密与归一化算子（CPU 统一入口） =====

@@ -365,13 +365,80 @@ static float dot_f32_sse2(const float* a, const float* b, int n) {
     return s;
 }
 __attribute__((target("sse2")))
+static void gemm_f32_sse2_inner4x4(const float* A, const float* B, float* C, int M, int N, int K) {
+    const int mb = (M + 3) / 4, nb = (N + 3) / 4, tiles = mb * nb;
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if (tiles >= 16)
+#endif
+    for (int tile = 0; tile < tiles; ++tile) {
+        const int m0 = (tile / nb) * 4, n0 = (tile % nb) * 4;
+        if (m0 + 4 <= M && n0 + 4 <= N) {
+            const float *a0 = A + (size_t)m0 * K, *a1 = a0 + K, *a2 = a1 + K, *a3 = a2 + K;
+            const float *b0 = B + (size_t)n0 * K, *b1 = b0 + K, *b2 = b1 + K, *b3 = b2 + K;
+            __m128 c00=_mm_setzero_ps(), c01=_mm_setzero_ps(), c02=_mm_setzero_ps(), c03=_mm_setzero_ps();
+            __m128 c10=_mm_setzero_ps(), c11=_mm_setzero_ps(), c12=_mm_setzero_ps(), c13=_mm_setzero_ps();
+            __m128 c20=_mm_setzero_ps(), c21=_mm_setzero_ps(), c22=_mm_setzero_ps(), c23=_mm_setzero_ps();
+            __m128 c30=_mm_setzero_ps(), c31=_mm_setzero_ps(), c32=_mm_setzero_ps(), c33=_mm_setzero_ps();
+            int k = 0;
+            for (; k + 4 <= K; k += 4) {
+                __m128 va0=_mm_loadu_ps(a0+k), va1=_mm_loadu_ps(a1+k), va2=_mm_loadu_ps(a2+k), va3=_mm_loadu_ps(a3+k);
+                __m128 vb0=_mm_loadu_ps(b0+k);
+                c00=_mm_add_ps(c00,_mm_mul_ps(va0,vb0)); c10=_mm_add_ps(c10,_mm_mul_ps(va1,vb0));
+                c20=_mm_add_ps(c20,_mm_mul_ps(va2,vb0)); c30=_mm_add_ps(c30,_mm_mul_ps(va3,vb0));
+                __m128 vb1=_mm_loadu_ps(b1+k);
+                c01=_mm_add_ps(c01,_mm_mul_ps(va0,vb1)); c11=_mm_add_ps(c11,_mm_mul_ps(va1,vb1));
+                c21=_mm_add_ps(c21,_mm_mul_ps(va2,vb1)); c31=_mm_add_ps(c31,_mm_mul_ps(va3,vb1));
+                __m128 vb2=_mm_loadu_ps(b2+k);
+                c02=_mm_add_ps(c02,_mm_mul_ps(va0,vb2)); c12=_mm_add_ps(c12,_mm_mul_ps(va1,vb2));
+                c22=_mm_add_ps(c22,_mm_mul_ps(va2,vb2)); c32=_mm_add_ps(c32,_mm_mul_ps(va3,vb2));
+                __m128 vb3=_mm_loadu_ps(b3+k);
+                c03=_mm_add_ps(c03,_mm_mul_ps(va0,vb3)); c13=_mm_add_ps(c13,_mm_mul_ps(va1,vb3));
+                c23=_mm_add_ps(c23,_mm_mul_ps(va2,vb3)); c33=_mm_add_ps(c33,_mm_mul_ps(va3,vb3));
+            }
+            float r00=hsum_sse2(c00), r01=hsum_sse2(c01), r02=hsum_sse2(c02), r03=hsum_sse2(c03);
+            float r10=hsum_sse2(c10), r11=hsum_sse2(c11), r12=hsum_sse2(c12), r13=hsum_sse2(c13);
+            float r20=hsum_sse2(c20), r21=hsum_sse2(c21), r22=hsum_sse2(c22), r23=hsum_sse2(c23);
+            float r30=hsum_sse2(c30), r31=hsum_sse2(c31), r32=hsum_sse2(c32), r33=hsum_sse2(c33);
+            for (; k < K; ++k) {
+                float fa0=a0[k], fa1=a1[k], fa2=a2[k], fa3=a3[k];
+                float fb0=b0[k], fb1=b1[k], fb2=b2[k], fb3=b3[k];
+                r00+=fa0*fb0; r01+=fa0*fb1; r02+=fa0*fb2; r03+=fa0*fb3;
+                r10+=fa1*fb0; r11+=fa1*fb1; r12+=fa1*fb2; r13+=fa1*fb3;
+                r20+=fa2*fb0; r21+=fa2*fb1; r22+=fa2*fb2; r23+=fa2*fb3;
+                r30+=fa3*fb0; r31+=fa3*fb1; r32+=fa3*fb2; r33+=fa3*fb3;
+            }
+            C[(size_t)(m0+0)*N+n0+0]=r00; C[(size_t)(m0+0)*N+n0+1]=r01; C[(size_t)(m0+0)*N+n0+2]=r02; C[(size_t)(m0+0)*N+n0+3]=r03;
+            C[(size_t)(m0+1)*N+n0+0]=r10; C[(size_t)(m0+1)*N+n0+1]=r11; C[(size_t)(m0+1)*N+n0+2]=r12; C[(size_t)(m0+1)*N+n0+3]=r13;
+            C[(size_t)(m0+2)*N+n0+0]=r20; C[(size_t)(m0+2)*N+n0+1]=r21; C[(size_t)(m0+2)*N+n0+2]=r22; C[(size_t)(m0+2)*N+n0+3]=r23;
+            C[(size_t)(m0+3)*N+n0+0]=r30; C[(size_t)(m0+3)*N+n0+1]=r31; C[(size_t)(m0+3)*N+n0+2]=r32; C[(size_t)(m0+3)*N+n0+3]=r33;
+        } else {
+            for (int m = m0; m < std::min(m0 + 4, M); ++m)
+                for (int n = n0; n < std::min(n0 + 4, N); ++n)
+                    C[(size_t)m * N + n] = dot_f32_sse2(A + (size_t)m * K, B + (size_t)n * K, K);
+        }
+    }
+}
+
+__attribute__((target("sse2")))
 static void gemm_f32_sse2(const float* A, const float* B, float* C, int M, int N, int K) {
+    /* Adaptive routing: high-core small-M avoids multi-barrier B-packing overhead */
+    int nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    if (nthr >= 8 && M < 256) {
+        gemm_f32_sse2_inner4x4(A, B, C, M, N, K);
+        return;
+    }
     /* 4x8 outer-product BLIS GEMM on SSE2 (zero hsum!) */
     constexpr int MR = 4, NR = 8, KC = 256;
     const int n_panels = (N + NR - 1) / NR;
     const int m_panels = (M + MR - 1) / MR;
     std::memset(C, 0, (size_t)M * N * sizeof(float));
-    std::vector<float> bp_all((size_t)n_panels * KC * NR);
+    static thread_local std::vector<float> bp_all;
+    const size_t need = (size_t)n_panels * KC * NR;
+    if (bp_all.size() < need) bp_all.resize(need);
+    float* bp_ptr = bp_all.data();
     for (int k0 = 0; k0 < K; k0 += KC) {
         const int kc = std::min(KC, K - k0);
 #ifdef _OPENMP
@@ -379,7 +446,7 @@ static void gemm_f32_sse2(const float* A, const float* B, float* C, int M, int N
 #endif
         for (int np = 0; np < n_panels; ++np) {
             const int n0 = np * NR;
-            pack_b_panel(B, bp_all.data() + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
+            pack_b_panel(B, bp_ptr + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
         }
         const int total_tiles = m_panels * n_panels;
 #ifdef _OPENMP
@@ -389,7 +456,7 @@ static void gemm_f32_sse2(const float* A, const float* B, float* C, int M, int N
             const int mp = tile / n_panels, np = tile % n_panels;
             const int m0 = mp * MR, n0 = np * NR;
             const int mr = std::min(MR, M - m0), nr = std::min(NR, N - n0);
-            const float* bp = bp_all.data() + (size_t)np * KC * NR;
+            const float* bp = bp_ptr + (size_t)np * KC * NR;
             if (mr == 4 && nr == 8) {
                 const float *a0 = A + (size_t)(m0+0)*K + k0, *a1 = a0 + K, *a2 = a1 + K, *a3 = a2 + K;
                 __m128 c00 = _mm_loadu_ps(C+(size_t)(m0+0)*N+n0), c01 = _mm_loadu_ps(C+(size_t)(m0+0)*N+n0+4);
@@ -616,7 +683,10 @@ static void gemm_f32_avx(const float* A, const float* B, float* C, int M, int N,
     constexpr int MR = 6, NR = 16, KC = 256;
     const int n_panels = (N + NR - 1) / NR, m_panels = (M + MR - 1) / MR;
     std::memset(C, 0, (size_t)M * N * sizeof(float));
-    std::vector<float> bp_all((size_t)n_panels * KC * NR);
+    static thread_local std::vector<float> bp_all;
+    const size_t need = (size_t)n_panels * KC * NR;
+    if (bp_all.size() < need) bp_all.resize(need);
+    float* bp_ptr = bp_all.data();
     for (int k0 = 0; k0 < K; k0 += KC) {
         const int kc = std::min(KC, K - k0);
 #ifdef _OPENMP
@@ -624,7 +694,7 @@ static void gemm_f32_avx(const float* A, const float* B, float* C, int M, int N,
 #endif
         for (int np = 0; np < n_panels; ++np) {
             const int n0 = np * NR;
-            pack_b_panel(B, bp_all.data() + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
+            pack_b_panel(B, bp_ptr + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
         }
         const int total_tiles = m_panels * n_panels;
 #ifdef _OPENMP
@@ -634,7 +704,7 @@ static void gemm_f32_avx(const float* A, const float* B, float* C, int M, int N,
             const int mp = tile / n_panels, np = tile % n_panels;
             const int m0 = mp * MR, n0 = np * NR;
             const int mr = std::min(MR, M - m0), nr = std::min(NR, N - n0);
-            const float* bp = bp_all.data() + (size_t)np * KC * NR;
+            const float* bp = bp_ptr + (size_t)np * KC * NR;
             if (mr == 6 && nr == 16) {
                 const float *a0 = A+(size_t)(m0+0)*K+k0, *a1 = a0+K, *a2 = a1+K, *a3 = a2+K, *a4 = a3+K, *a5 = a4+K;
                 __m256 c00=_mm256_loadu_ps(C+(size_t)(m0+0)*N+n0), c01=_mm256_loadu_ps(C+(size_t)(m0+0)*N+n0+8);
@@ -714,7 +784,10 @@ static void gemm_f32_avx2(const float* A, const float* B, float* C, int M, int N
     constexpr int MR = 6, NR = 16, KC = 256;
     const int n_panels = (N + NR - 1) / NR, m_panels = (M + MR - 1) / MR;
     std::memset(C, 0, (size_t)M * N * sizeof(float));
-    std::vector<float> bp_all((size_t)n_panels * KC * NR);
+    static thread_local std::vector<float> bp_all;
+    const size_t need = (size_t)n_panels * KC * NR;
+    if (bp_all.size() < need) bp_all.resize(need);
+    float* bp_ptr = bp_all.data();
     for (int k0 = 0; k0 < K; k0 += KC) {
         const int kc = std::min(KC, K - k0);
 #ifdef _OPENMP
@@ -722,7 +795,7 @@ static void gemm_f32_avx2(const float* A, const float* B, float* C, int M, int N
 #endif
         for (int np = 0; np < n_panels; ++np) {
             const int n0 = np * NR;
-            pack_b_panel(B, bp_all.data() + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
+            pack_b_panel(B, bp_ptr + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
         }
         const int total_tiles = m_panels * n_panels;
 #ifdef _OPENMP
@@ -732,7 +805,7 @@ static void gemm_f32_avx2(const float* A, const float* B, float* C, int M, int N
             const int mp = tile / n_panels, np = tile % n_panels;
             const int m0 = mp * MR, n0 = np * NR;
             const int mr = std::min(MR, M - m0), nr = std::min(NR, N - n0);
-            const float* bp = bp_all.data() + (size_t)np * KC * NR;
+            const float* bp = bp_ptr + (size_t)np * KC * NR;
             if (mr == 6 && nr == 16) {
                 const float *a0 = A+(size_t)(m0+0)*K+k0, *a1 = a0+K, *a2 = a1+K, *a3 = a2+K, *a4 = a3+K, *a5 = a4+K;
                 __m256 c00=_mm256_loadu_ps(C+(size_t)(m0+0)*N+n0), c01=_mm256_loadu_ps(C+(size_t)(m0+0)*N+n0+8);
@@ -908,7 +981,10 @@ static void gemm_f32_avx512(const float* A, const float* B, float* C, int M, int
     constexpr int MR = 6, NR = 32, KC = 256;
     const int n_panels = (N + NR - 1) / NR, m_panels = (M + MR - 1) / MR;
     std::memset(C, 0, (size_t)M * N * sizeof(float));
-    std::vector<float> bp_all((size_t)n_panels * KC * NR);
+    static thread_local std::vector<float> bp_all;
+    const size_t need = (size_t)n_panels * KC * NR;
+    if (bp_all.size() < need) bp_all.resize(need);
+    float* bp_ptr = bp_all.data();
     for (int k0 = 0; k0 < K; k0 += KC) {
         const int kc = std::min(KC, K - k0);
 #ifdef _OPENMP
@@ -916,7 +992,7 @@ static void gemm_f32_avx512(const float* A, const float* B, float* C, int M, int
 #endif
         for (int np = 0; np < n_panels; ++np) {
             const int n0 = np * NR;
-            pack_b_panel(B, bp_all.data() + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
+            pack_b_panel(B, bp_ptr + (size_t)np * KC * NR, N, K, n0, std::min(NR, N - n0), k0, kc, NR);
         }
         const int total_tiles = m_panels * n_panels;
 #ifdef _OPENMP
@@ -926,7 +1002,7 @@ static void gemm_f32_avx512(const float* A, const float* B, float* C, int M, int
             const int mp = tile / n_panels, np = tile % n_panels;
             const int m0 = mp * MR, n0 = np * NR;
             const int mr = std::min(MR, M - m0), nr = std::min(NR, N - n0);
-            const float* bp = bp_all.data() + (size_t)np * KC * NR;
+            const float* bp = bp_ptr + (size_t)np * KC * NR;
             if (mr == 6 && nr == 32) {
                 const float *a0 = A+(size_t)(m0+0)*K+k0, *a1 = a0+K, *a2 = a1+K, *a3 = a2+K, *a4 = a3+K, *a5 = a4+K;
                 __m512 c00=_mm512_loadu_ps(C+(size_t)(m0+0)*N+n0), c01=_mm512_loadu_ps(C+(size_t)(m0+0)*N+n0+16);
@@ -1064,6 +1140,85 @@ static void rmsnorm_avx512(const float* x, const float* w, float* out, int rows,
         for (; j < dim; ++j) yr[j] = xr[j] * inv * w[j];
     }
 }
+
+/* ---- AVX-512 VNNI (pure INT8 vpdpbusd Q8_0 GEMV, 2 blocks/iter, zero inner hsum) ---- */
+__attribute__((target("avx512f,avx512bw,avx512vl,avx512vnni")))
+static void gemv_q8_0_avx512_vnni(const uint8_t* W, const float* x, float* out, int rows, int cols, int tokens) {
+    const int blocks = cols / 32;
+    const size_t rb = (size_t)blocks * 34;
+    static thread_local std::vector<uint8_t> x_abs;
+    static thread_local std::vector<uint32_t> x_neg;
+    static thread_local std::vector<float> x_sc;
+    if (x_abs.size() < (size_t)tokens * cols) x_abs.resize((size_t)tokens * cols);
+    if (x_neg.size() < (size_t)tokens * blocks) x_neg.resize((size_t)tokens * blocks);
+    if (x_sc.size() < (size_t)tokens * blocks) x_sc.resize((size_t)tokens * blocks);
+    for (int t = 0; t < tokens; ++t) {
+        const float* xt = x + (size_t)t * cols;
+        for (int b = 0; b < blocks; ++b) {
+            const float* xb = xt + b * 32;
+            float amax = 0.0f;
+            for (int j = 0; j < 32; ++j) { float a = std::fabs(xb[j]); if (a > amax) amax = a; }
+            float dx = amax / 127.0f;
+            float idx = dx > 0.0f ? (1.0f / dx) : 0.0f;
+            x_sc[(size_t)t * blocks + b] = dx;
+            uint8_t* dst = x_abs.data() + (size_t)t * cols + b * 32;
+            uint32_t mask = 0;
+            for (int j = 0; j < 32; ++j) {
+                int q = (int)std::lrintf(xb[j] * idx);
+                if (q > 127) q = 127; else if (q < -127) q = -127;
+                if (q < 0) { mask |= (1u << j); dst[j] = (uint8_t)(-q); }
+                else { dst[j] = (uint8_t)q; }
+            }
+            x_neg[(size_t)t * blocks + b] = mask;
+        }
+    }
+    const uint8_t* x_abs_ptr = x_abs.data();
+    const uint32_t* x_neg_ptr = x_neg.data();
+    const float* x_sc_ptr = x_sc.data();
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if (rows >= 16)
+#endif
+    for (int r = 0; r < rows; ++r) {
+        const uint8_t* rp = W + (size_t)r * rb;
+        const __m512i z512 = _mm512_setzero_si512();
+        const __m512i min127 = _mm512_set1_epi8(-127);
+        for (int t = 0; t < tokens; ++t) {
+            const uint8_t* xa = x_abs_ptr + (size_t)t * cols;
+            const uint32_t* xn = x_neg_ptr + (size_t)t * blocks;
+            const float* xs = x_sc_ptr + (size_t)t * blocks;
+            __m512 vacc = _mm512_setzero_ps();
+            int b = 0;
+            for (; b + 1 < blocks; b += 2) {
+                const uint8_t* blk0 = rp + (size_t)b * 34;
+                const uint8_t* blk1 = blk0 + 34;
+                AURA_PREFETCH(blk1 + 68);
+                const float s0 = fp16_to_fp32(load_u16(blk0)) * xs[b];
+                const float s1 = fp16_to_fp32(load_u16(blk1)) * xs[b + 1];
+                __m256i w0 = _mm256_loadu_si256((const __m256i*)(blk0 + 2));
+                __m256i w1 = _mm256_loadu_si256((const __m256i*)(blk1 + 2));
+                __m512i w512 = _mm512_inserti64x4(_mm512_castsi256_si512(w0), w1, 1);
+                w512 = _mm512_max_epi8(w512, min127);
+                __mmask64 nm = ((__mmask64)xn[b + 1] << 32) | (__mmask64)xn[b];
+                w512 = _mm512_mask_sub_epi8(w512, nm, z512, w512);
+                __m512i x512 = _mm512_loadu_si512((const __m512i*)(xa + b * 32));
+                __m512i prod = _mm512_dpbusd_epi32(z512, x512, w512);
+                __m512 vscale = _mm512_mask_broadcastss_ps(_mm512_set1_ps(s0), 0xFF00, _mm_set_ss(s1));
+                vacc = _mm512_fmadd_ps(_mm512_cvtepi32_ps(prod), vscale, vacc);
+            }
+            float acc = _mm512_reduce_add_ps(vacc);
+            for (; b < blocks; ++b) {
+                const uint8_t* blk = rp + (size_t)b * 34;
+                const float s0 = fp16_to_fp32(load_u16(blk)) * xs[b];
+                __m256i w0 = _mm256_max_epi8(_mm256_loadu_si256((const __m256i*)(blk + 2)), _mm256_set1_epi8(-127));
+                w0 = _mm256_mask_sub_epi8(w0, (__mmask32)xn[b], _mm256_setzero_si256(), w0);
+                __m256i x0 = _mm256_loadu_si256((const __m256i*)(xa + b * 32));
+                __m256i prod = _mm256_dpbusd_epi32(_mm256_setzero_si256(), x0, w0);
+                acc += (float)_mm512_mask_reduce_add_epi32(0x00FF, _mm512_castsi256_si512(prod)) * s0;
+            }
+            out[(size_t)t * rows + r] = acc;
+        }
+    }
+}
 #endif  // AURA_X86_64
 
 /* ==================================================================
@@ -1182,6 +1337,12 @@ struct AuraDispatch {
                 gemv_q8_0 = gemv_q8_0_avx512; gemv_q4_k = gemv_q4_k_avx512;
                 silu_mul = silu_mul_avx512; softmax = softmax_avx512; rmsnorm = rmsnorm_avx512;
                 return true;
+            case AURA_ISA_AVX512_VNNI:
+                isa = AURA_ISA_AVX512_VNNI; isa_name = "avx512_vnni";
+                dot_f32 = dot_f32_avx512; gemm_f32 = gemm_f32_avx512;
+                gemv_q8_0 = gemv_q8_0_avx512_vnni; gemv_q4_k = gemv_q4_k_avx512;
+                silu_mul = silu_mul_avx512; softmax = softmax_avx512; rmsnorm = rmsnorm_avx512;
+                return true;
 #endif
 #if defined(AURA_ARM64)
             case AURA_ISA_NEON:
@@ -1228,6 +1389,7 @@ struct AuraDispatch {
             isa_mask |= (1u << AURA_ISA_AVX2_FMA); best = AURA_ISA_AVX2_FMA;
         }
         if (__builtin_cpu_supports("avx512f")) { isa_mask |= (1u << AURA_ISA_AVX512F); best = AURA_ISA_AVX512F; }
+        if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512bw")) { isa_mask |= (1u << AURA_ISA_AVX512_VNNI); best = AURA_ISA_AVX512_VNNI; }
 #elif defined(AURA_ARM64)
         isa_mask |= (1u << AURA_ISA_NEON); best = AURA_ISA_NEON;
 #if defined(__ARM_FEATURE_SVE)
@@ -1265,6 +1427,7 @@ AURA_API const char* aura_isa_name(int isa) {
         case AURA_ISA_AVX:          return "avx";
         case AURA_ISA_AVX2_FMA:     return "avx2_fma";
         case AURA_ISA_AVX512F:      return "avx512f";
+        case AURA_ISA_AVX512_VNNI:  return "avx512_vnni";
         case AURA_ISA_NEON:         return "neon";
         case AURA_ISA_NEON_DOTPROD: return "neon_dotprod";
         case AURA_ISA_SVE:          return "sve";
@@ -1333,6 +1496,49 @@ AURA_API void aura_rope_f32(float* x, const float* cos_tab, const float* sin_tab
             const float x0 = v[j], x1 = v[j + half];
             v[j]        = x0 * c[j] - x1 * s[j];
             v[j + half] = x0 * s[j] + x1 * c[j];
+        }
+    }
+}
+
+
+AURA_API void aura_sdpa_f32(
+    const float* Q, const float* K, const float* V, float* O,
+    int q_len, int kv_len, int n_heads, int n_kv_heads, int head_dim,
+    float scale, int is_causal) {
+    if (q_len <= 0 || kv_len <= 0 || n_heads <= 0 || n_kv_heads <= 0 || head_dim <= 0) return;
+    const float sm_scale = (scale > 0.0f) ? scale : (1.0f / std::sqrt((float)head_dim));
+    const int group = std::max(1, n_heads / n_kv_heads);
+    const auto dot = aura_rt().dot_f32;
+    const int total = q_len * n_heads;
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if (total >= 8)
+#endif
+    for (int qh = 0; qh < total; ++qh) {
+        const int q = qh / n_heads;
+        const int h = qh % n_heads;
+        const int kvh = h / group;
+        const int max_k = is_causal ? std::min(kv_len, q + 1 + (kv_len - q_len)) : kv_len;
+        const float* qp = Q + (size_t)qh * head_dim;
+        float* op = O + (size_t)qh * head_dim;
+        std::memset(op, 0, (size_t)head_dim * sizeof(float));
+        float m_i = -1e30f;
+        float l_i = 0.0f;
+        for (int k = 0; k < max_k; ++k) {
+            const float* kp = K + ((size_t)k * n_kv_heads + kvh) * head_dim;
+            const float* vp = V + ((size_t)k * n_kv_heads + kvh) * head_dim;
+            const float s = dot(qp, kp, head_dim) * sm_scale;
+            const float m_new = s > m_i ? s : m_i;
+            const float alpha = std::exp(m_i - m_new);
+            const float beta = std::exp(s - m_new);
+            l_i = l_i * alpha + beta;
+            for (int d = 0; d < head_dim; ++d) {
+                op[d] = op[d] * alpha + beta * vp[d];
+            }
+            m_i = m_new;
+        }
+        if (l_i > 0.0f) {
+            const float inv = 1.0f / l_i;
+            for (int d = 0; d < head_dim; ++d) op[d] *= inv;
         }
     }
 }
