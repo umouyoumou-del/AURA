@@ -1,0 +1,23 @@
+CXX ?= g++
+CXXFLAGS ?= -O3 -std=c++17 -fPIC -fopenmp -Iinclude
+
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+    LIBEXT := dylib
+else
+    LIBEXT := so
+endif
+
+all: libaura.$(LIBEXT) bench_aura
+
+libaura.$(LIBEXT): src/aura.cpp include/aura.h
+	$(CXX) $(CXXFLAGS) -shared -o $@ src/aura.cpp
+
+bench_aura: tests/bench_aura.cpp libaura.$(LIBEXT)
+	$(CXX) $(CXXFLAGS) -Wl,-rpath,'$$ORIGIN' -o $@ tests/bench_aura.cpp -L. -laura
+
+test: bench_aura
+	./bench_aura
+
+clean:
+	rm -f libaura.$(LIBEXT) bench_aura

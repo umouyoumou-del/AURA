@@ -1,0 +1,34 @@
+# AURA 使用示例
+# 安装后可直接运行：
+#   aether install https://github.com/umouyoumou-del/AURA --as aura
+#   aether run examples/demo.ae
+
+import aura
+import tensor
+
+print(aura.info())
+
+# 1. FP32 矩阵乘与 RMSNorm
+x = tensor.randn(4, 64)
+w = tensor.randn(32, 64)
+norm_w = tensor.ones(64)
+
+xn = aura.rmsnorm(x, norm_w)
+y_fp = aura.linear(xn, w)
+
+# 2. INT8 量化线性层（CPU 极致加速）
+q_layer = aura.LinearQ8(w)
+y_q8 = q_layer.forward(xn)
+probs = aura.softmax(y_q8, -1)
+
+print("FP32 output shape:", y_fp.size(0), "x", y_fp.size(1))
+print("Q8 output shape:", y_q8.size(0), "x", y_q8.size(1))
+print("Softmax[0,0]:", probs[0][0].item())
+
+# 3. 量化 SwiGLU MoE 专家
+wg = tensor.randn(128, 64)
+wu = tensor.randn(128, 64)
+wd = tensor.randn(64, 128)
+expert = aura.MoEExpertQ8(wg, wu, wd)
+out = expert.forward(xn)
+print("MoE Expert Q8 output shape:", out.size(0), "x", out.size(1))
