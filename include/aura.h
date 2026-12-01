@@ -86,6 +86,12 @@ AURA_API void aura_sdpa_f32(
     int q_len, int kv_len, int n_heads, int n_kv_heads, int head_dim,
     float scale, int is_causal);
 
+/* MLA / Asymmetric-head-dim FlashAttention (qk_dim != v_dim, e.g. DeepSeek-V2 192/128) */
+AURA_API void aura_sdpa_mla_f32(
+    const float* Q, const float* K, const float* V, float* O,
+    int q_len, int kv_len, int n_heads, int n_kv_heads, int qk_dim, int v_dim,
+    float scale, int is_causal);
+
 /* Quantized LLM operators (GGUF Q8_0 & Q4_K) */
 AURA_API void aura_quantize_q8_0(
     const float* src, uint8_t* dst,

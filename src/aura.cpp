@@ -1501,12 +1501,12 @@ AURA_API void aura_rope_f32(float* x, const float* cos_tab, const float* sin_tab
 }
 
 
-AURA_API void aura_sdpa_f32(
+AURA_API void aura_sdpa_mla_f32(
     const float* Q, const float* K, const float* V, float* O,
-    int q_len, int kv_len, int n_heads, int n_kv_heads, int head_dim,
+    int q_len, int kv_len, int n_heads, int n_kv_heads, int qk_dim, int v_dim,
     float scale, int is_causal) {
-    if (q_len <= 0 || kv_len <= 0 || n_heads <= 0 || n_kv_heads <= 0 || head_dim <= 0) return;
-    const float sm_scale = (scale > 0.0f) ? scale : (1.0f / std::sqrt((float)head_dim));
+    if (q_len <= 0 || kv_len <= 0 || n_heads <= 0 || n_kv_heads <= 0 || qk_dim <= 0 || v_dim <= 0) return;
+    const float sm_scale = (scale > 0.0f) ? scale : (1.0f / std::sqrt((float)qk_dim));
     const int group = std::max(1, n_heads / n_kv_heads);
     const auto dot = aura_rt().dot_f32;
     const int total = q_len * n_heads;
@@ -1518,29 +1518,36 @@ AURA_API void aura_sdpa_f32(
         const int h = qh % n_heads;
         const int kvh = h / group;
         const int max_k = is_causal ? std::min(kv_len, q + 1 + (kv_len - q_len)) : kv_len;
-        const float* qp = Q + (size_t)qh * head_dim;
-        float* op = O + (size_t)qh * head_dim;
-        std::memset(op, 0, (size_t)head_dim * sizeof(float));
+        const float* qp = Q + (size_t)qh * qk_dim;
+        float* op = O + (size_t)qh * v_dim;
+        std::memset(op, 0, (size_t)v_dim * sizeof(float));
         float m_i = -1e30f;
         float l_i = 0.0f;
         for (int k = 0; k < max_k; ++k) {
-            const float* kp = K + ((size_t)k * n_kv_heads + kvh) * head_dim;
-            const float* vp = V + ((size_t)k * n_kv_heads + kvh) * head_dim;
-            const float s = dot(qp, kp, head_dim) * sm_scale;
-            const float m_new = s > m_i ? s : m_i;
-            const float alpha = std::exp(m_i - m_new);
-            const float beta = std::exp(s - m_new);
-            l_i = l_i * alpha + beta;
-            for (int d = 0; d < head_dim; ++d) {
-                op[d] = op[d] * alpha + beta * vp[d];
+            const float* kp = K + ((size_t)k * n_kv_heads + kvh) * qk_dim;
+            const float* vp = V + ((size_t)k * n_kv_heads + kvh) * v_dim;
+            const float s = dot(qp, kp, qk_dim) * sm_scale;
+            if (s > m_i) {
+                const float alpha = std::exp(m_i - s);
+                l_i = l_i * alpha + 1.0f;
+                for (int d = 0; d < v_dim; ++d) op[d] = op[d] * alpha + vp[d];
+                m_i = s;
+            } else {
+                const float w = std::exp(s - m_i);
+                l_i += w;
+                for (int d = 0; d < v_dim; ++d) op[d] += w * vp[d];
             }
-            m_i = m_new;
         }
-        if (l_i > 0.0f) {
-            const float inv = 1.0f / l_i;
-            for (int d = 0; d < head_dim; ++d) op[d] *= inv;
-        }
+        const float inv_l = (l_i > 0.0f) ? (1.0f / l_i) : 0.0f;
+        for (int d = 0; d < v_dim; ++d) op[d] *= inv_l;
     }
+}
+
+AURA_API void aura_sdpa_f32(
+    const float* Q, const float* K, const float* V, float* O,
+    int q_len, int kv_len, int n_heads, int n_kv_heads, int head_dim,
+    float scale, int is_causal) {
+    aura_sdpa_mla_f32(Q, K, V, O, q_len, kv_len, n_heads, n_kv_heads, head_dim, head_dim, scale, is_causal);
 }
 
 AURA_API void aura_quantize_q8_0(const float* src, uint8_t* dst, int rows, int cols) {
