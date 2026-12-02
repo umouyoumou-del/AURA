@@ -30,6 +30,16 @@ class AuraStats(ctypes.Structure):
     ]
 
 
+
+class AuraMDState(ctypes.Structure):
+    _fields_ = [
+        ("kinetic_energy", ctypes.c_double),
+        ("potential_energy", ctypes.c_double),
+        ("total_energy", ctypes.c_double),
+        ("temperature", ctypes.c_double),
+        ("pressure", ctypes.c_double),
+    ]
+
 ODE_RHS_CALLBACK = ctypes.CFUNCTYPE(
     None,
     ctypes.c_double,
@@ -197,6 +207,65 @@ class Aura:
         self._lib.aura_quad_gl.restype = ctypes.c_int
         self._lib.aura_stats_f64.argtypes = [
             ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(AuraStats),
+        ]
+
+        # Physics & HPC Simulation Kernels (v0.5: MD, CFD, FEA, Seismic)
+        self._lib.aura_md_lj_coulomb_forces.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+        ]
+        self._lib.aura_md_lj_coulomb_forces.restype = ctypes.c_int
+        self._lib.aura_md_verlet_step.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.POINTER(AuraMDState),
+        ]
+        self._lib.aura_md_verlet_step.restype = ctypes.c_int
+        self._lib.aura_cfd_ns2d_step.argtypes = [
+            ctypes.c_int, ctypes.c_int,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.POINTER(ctypes.c_double),
+        ]
+        self._lib.aura_cfd_ns2d_step.restype = ctypes.c_int
+        self._lib.aura_cfd_euler1d_hllc_step.argtypes = [
+            ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_cfd_euler1d_hllc_step.restype = ctypes.c_int
+        self._lib.aura_fea_solve_2d_tri.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_int),
+        ]
+        self._lib.aura_fea_solve_2d_tri.restype = ctypes.c_int
+        self._lib.aura_fea_solve_3d_tet4.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_int),
+        ]
+        self._lib.aura_fea_solve_3d_tet4.restype = ctypes.c_int
+        self._lib.aura_seismic_acoustic2d_step.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_seismic_acoustic2d_step.restype = ctypes.c_int
+        self._lib.aura_seismic_acoustic3d_step.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_seismic_acoustic3d_step.restype = ctypes.c_int
+        self._lib.aura_seismic_rtm_correlate.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
 
     def info(self) -> dict[str, Any]:
@@ -423,3 +492,128 @@ class Aura:
             "max": st.max_val,
             "l2_norm": st.l2_norm,
         }
+
+    # -------- v0.5 Physics & HPC Wrappers (MD, CFD, FEA, Seismic) --------
+
+    def md_lj_forces(self, pos, box, sigma=1.0, eps=1.0, rcut=2.5, charges=None, coulomb_k=0.0):
+        import numpy as np
+        pos = np.ascontiguousarray(pos, dtype=np.float64)
+        box_arr = np.ascontiguousarray(box, dtype=np.float64)
+        q_ptr = None
+        if charges is not None:
+            charges = np.ascontiguousarray(charges, dtype=np.float64)
+            q_ptr = charges.ctypes.data
+        forces = np.zeros_like(pos)
+        pe = ctypes.c_double(0.0)
+        vir = ctypes.c_double(0.0)
+        self._lib.aura_md_lj_coulomb_forces(
+            len(pos), pos.ctypes.data, q_ptr, box_arr.ctypes.data,
+            float(sigma), float(eps), float(rcut), float(coulomb_k),
+            forces.ctypes.data, ctypes.byref(pe), ctypes.byref(vir),
+        )
+        return forces, pe.value, vir.value
+
+    def md_verlet_step(self, pos, vel, forces, box, dt, sigma=1.0, eps=1.0, rcut=2.5,
+                       masses=None, charges=None, coulomb_k=0.0, target_temp=0.0, tau_t=0.0):
+        import numpy as np
+        box_arr = np.ascontiguousarray(box, dtype=np.float64)
+        m_ptr = None
+        if masses is not None:
+            masses = np.ascontiguousarray(masses, dtype=np.float64)
+            m_ptr = masses.ctypes.data
+        q_ptr = None
+        if charges is not None:
+            charges = np.ascontiguousarray(charges, dtype=np.float64)
+            q_ptr = charges.ctypes.data
+        st = AuraMDState()
+        self._lib.aura_md_verlet_step(
+            len(pos), pos.ctypes.data, vel.ctypes.data, forces.ctypes.data,
+            m_ptr, q_ptr, box_arr.ctypes.data,
+            float(sigma), float(eps), float(rcut), float(coulomb_k),
+            float(dt), float(target_temp), float(tau_t), ctypes.byref(st),
+        )
+        return {
+            "ke": st.kinetic_energy, "pe": st.potential_energy,
+            "total_e": st.total_energy, "temp": st.temperature, "pressure": st.pressure,
+        }
+
+    def cfd_ns2d_step(self, u, v, p, dx, dy, dt, nu, rho=1.0, lid_u=1.0, poisson_iters=80):
+        ny, nx = u.shape
+        max_div = ctypes.c_double(0.0)
+        self._lib.aura_cfd_ns2d_step(
+            nx, ny, float(dx), float(dy), float(dt), float(nu), float(rho), float(lid_u),
+            u.ctypes.data, v.ctypes.data, p.ctypes.data, int(poisson_iters), ctypes.byref(max_div),
+        )
+        return max_div.value
+
+    def cfd_euler1d_hllc_step(self, rho, mom, ener, dx, dt, gamma=1.4):
+        self._lib.aura_cfd_euler1d_hllc_step(
+            len(rho), float(dx), float(dt), float(gamma),
+            rho.ctypes.data, mom.ctypes.data, ener.ctypes.data,
+        )
+
+    def fea_solve_2d_tri(self, coords, elems, E, nu, forces, bc_dofs, bc_vals=None,
+                         thickness=1.0, plane_strain=False, tol=1e-12, max_iter=10000):
+        import numpy as np
+        coords = np.ascontiguousarray(coords, dtype=np.float64)
+        elems = np.ascontiguousarray(elems, dtype=np.int32)
+        forces = np.ascontiguousarray(forces, dtype=np.float64)
+        bc_dofs = np.ascontiguousarray(bc_dofs, dtype=np.int32)
+        bc_ptr = None
+        if bc_vals is not None:
+            bc_vals = np.ascontiguousarray(bc_vals, dtype=np.float64)
+            bc_ptr = bc_vals.ctypes.data
+        disp = np.zeros(2 * len(coords), dtype=np.float64)
+        vm = np.zeros(len(elems), dtype=np.float64)
+        iters = ctypes.c_int(0)
+        rc = self._lib.aura_fea_solve_2d_tri(
+            len(coords), coords.ctypes.data, len(elems), elems.ctypes.data,
+            float(E), float(nu), float(thickness), int(plane_strain),
+            forces.ctypes.data, len(bc_dofs), bc_dofs.ctypes.data, bc_ptr,
+            float(tol), int(max_iter), disp.ctypes.data, vm.ctypes.data, ctypes.byref(iters),
+        )
+        return disp, vm, {"converged": rc == 0, "iters": iters.value}
+
+    def fea_solve_3d_tet4(self, coords, elems, E, nu, forces, bc_dofs, bc_vals=None,
+                          tol=1e-12, max_iter=20000):
+        import numpy as np
+        coords = np.ascontiguousarray(coords, dtype=np.float64)
+        elems = np.ascontiguousarray(elems, dtype=np.int32)
+        forces = np.ascontiguousarray(forces, dtype=np.float64)
+        bc_dofs = np.ascontiguousarray(bc_dofs, dtype=np.int32)
+        bc_ptr = None
+        if bc_vals is not None:
+            bc_vals = np.ascontiguousarray(bc_vals, dtype=np.float64)
+            bc_ptr = bc_vals.ctypes.data
+        disp = np.zeros(3 * len(coords), dtype=np.float64)
+        vm = np.zeros(len(elems), dtype=np.float64)
+        iters = ctypes.c_int(0)
+        rc = self._lib.aura_fea_solve_3d_tet4(
+            len(coords), coords.ctypes.data, len(elems), elems.ctypes.data,
+            float(E), float(nu),
+            forces.ctypes.data, len(bc_dofs), bc_dofs.ctypes.data, bc_ptr,
+            float(tol), int(max_iter), disp.ctypes.data, vm.ctypes.data, ctypes.byref(iters),
+        )
+        return disp, vm, {"converged": rc == 0, "iters": iters.value}
+
+    def seismic_acoustic2d_step(self, vel, u_prev, u_curr, u_next, dx, dz, dt, damp=None):
+        nz, nx = vel.shape
+        d_ptr = damp.ctypes.data if damp is not None else None
+        self._lib.aura_seismic_acoustic2d_step(
+            nx, nz, float(dx), float(dz), float(dt),
+            vel.ctypes.data, d_ptr, u_prev.ctypes.data, u_curr.ctypes.data, u_next.ctypes.data,
+        )
+
+    def seismic_acoustic3d_step(self, vel, u_prev, u_curr, u_next, dx, dy, dz, dt, damp=None):
+        nz, ny, nx = vel.shape
+        d_ptr = damp.ctypes.data if damp is not None else None
+        self._lib.aura_seismic_acoustic3d_step(
+            nx, ny, nz, float(dx), float(dy), float(dz), float(dt),
+            vel.ctypes.data, d_ptr, u_prev.ctypes.data, u_curr.ctypes.data, u_next.ctypes.data,
+        )
+
+    def seismic_rtm_correlate(self, src_wave, rec_wave, image, illum=None):
+        i_ptr = illum.ctypes.data if illum is not None else None
+        self._lib.aura_seismic_rtm_correlate(
+            src_wave.size, src_wave.ctypes.data, rec_wave.ctypes.data, image.ctypes.data, i_ptr,
+        )

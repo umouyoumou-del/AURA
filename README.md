@@ -56,3 +56,25 @@ AURA_FORCE_ISA=avx2_fma ./bench_aura
 | `avx2_fma` | 0.000022 | 3.14 ms (85.4 GF) | 0.233 ms (19.2 GB/s) | **0.335 ms (7.0 GB/s)** | **3.523 ms** |
 | `avx512f` | 0.000022 | 2.82 ms (95.2 GF) | 0.233 ms (19.1 GB/s) | 0.372 ms (6.3 GB/s) | 3.768 ms |
 | **`avx512_vnni`** | **0.000022** | **2.81 ms (95.6 GF)** | **0.215 ms (20.7 GB/s)** | 0.372 ms (6.3 GB/s) | 4.618 ms |
+
+## Scientific Computing & HPC Physics Kernels (v0.4 – v0.5)
+
+`libaura.so` (~224 KB, zero external dependencies) now includes full FP64 scientific computing and physical simulation engines:
+
+- **v0.4 FP64 Scientific Core (`src/aura_sci.cpp`)**:
+  - Multi-ISA tiled `aura_dgemm` (AVX-512F 4×16, AVX2+FMA 4×8, SSE2/NEON 4×4, OpenMP scalar)
+  - Dense LAPACK: `aura_dlu_solve`, `aura_dcholesky`, `aura_dcholesky_solve`, `aura_dqr`, `aura_dlstsq`, `aura_deigh_sym`, `aura_dsvd`
+  - Spectral: arbitrary-length `aura_fft_1d_f64` (Radix-2 + Bluestein), `aura_rfft_1d_f64`, OpenMP `aura_fft_2d_f64`
+  - Sparse CSR & Krylov: `aura_spmv_csr_f64`, Jacobi-preconditioned `aura_cg_csr_f64`, restarted `aura_gmres_csr_f64`
+  - Calculus & Stats: Dormand-Prince `aura_rk45_solve`, Gauss-Kronrod G7-K15 `aura_quad_gl`, Neumaier/Welford `aura_stats_f64`
+- **v0.5 Physics & HPC Kernels (`src/aura_physics.cpp`)**:
+  - **MD**: 3D Cell-List shifted Lennard-Jones + shifted-force Coulomb (`aura_md_lj_coulomb_forces`) & Velocity-Verlet + Berendsen thermostat (`aura_md_verlet_step`)
+  - **CFD**: 2D incompressible Navier-Stokes projection (`aura_cfd_ns2d_step`) & 1D compressible Euler HLLC+MUSCL (`aura_cfd_euler1d_hllc_step`)
+  - **FEA**: 2D CST plane-stress/strain (`aura_fea_solve_2d_tri`) & 3D TET4 elasticity (`aura_fea_solve_3d_tet4`) via CSR assembly + `aura_cg_csr_f64`
+  - **Seismic Imaging**: 2D/3D 8th-order acoustic wave propagators (`aura_seismic_acoustic2d_step`, `aura_seismic_acoustic3d_step`) & RTM cross-correlation imaging (`aura_seismic_rtm_correlate`)
+
+```bash
+make
+python3 tests/test_sci.py
+python3 tests/test_physics.py
+```

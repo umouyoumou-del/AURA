@@ -284,6 +284,138 @@ typedef struct {
 /* Numerically stable compensated statistics & L2 norm. */
 AURA_API void aura_stats_f64(const double* x, int n, aura_stats_t* out);
 
+
+/* ============================================================================
+ * AURA v0.5 Physics & HPC Simulation Kernels (MD, CFD, FEA, Seismic RTM/FWI)
+ * ============================================================================ */
+
+/* 1. Molecular Dynamics (GROMACS / AMBER Non-Bonded + Velocity-Verlet) */
+
+typedef struct {
+    double kinetic_energy;
+    double potential_energy;
+    double total_energy;
+    double temperature;
+    double pressure;
+} aura_md_state_t;
+
+AURA_API int aura_md_lj_coulomb_forces(
+    int n,
+    const double* pos,
+    const double* charges,
+    const double box[3],
+    double sigma,
+    double eps,
+    double rcut,
+    double coulomb_k,
+    double* forces,
+    double* out_pe,
+    double* out_virial);
+
+AURA_API int aura_md_verlet_step(
+    int n,
+    double* pos,
+    double* vel,
+    double* forces,
+    const double* masses,
+    const double* charges,
+    const double box[3],
+    double sigma,
+    double eps,
+    double rcut,
+    double coulomb_k,
+    double dt,
+    double target_temp,
+    double tau_t,
+    aura_md_state_t* out_state);
+
+/* 2. Computational Fluid Dynamics (2D Incompressible NS + 1D Compressible Euler HLLC) */
+
+AURA_API int aura_cfd_ns2d_step(
+    int nx, int ny,
+    double dx, double dy,
+    double dt, double nu, double rho,
+    double lid_u,
+    double* u, double* v, double* p,
+    int poisson_iters,
+    double* out_max_div);
+
+AURA_API int aura_cfd_euler1d_hllc_step(
+    int n,
+    double dx,
+    double dt,
+    double gamma,
+    double* rho,
+    double* mom,
+    double* ener);
+
+/* 3. Finite Element Analysis (2D CST & 3D TET4 Linear Elasticity via CSR PCG) */
+
+AURA_API int aura_fea_solve_2d_tri(
+    int n_nodes,
+    const double* coords,
+    int n_elems,
+    const int32_t* elems,
+    double young_E,
+    double poisson_nu,
+    double thickness,
+    int plane_strain,
+    const double* forces,
+    int n_bc,
+    const int32_t* bc_dofs,
+    const double* bc_vals,
+    double tol,
+    int max_iter,
+    double* out_disp,
+    double* out_von_mises,
+    int* out_iters);
+
+AURA_API int aura_fea_solve_3d_tet4(
+    int n_nodes,
+    const double* coords,
+    int n_elems,
+    const int32_t* elems,
+    double young_E,
+    double poisson_nu,
+    const double* forces,
+    int n_bc,
+    const int32_t* bc_dofs,
+    const double* bc_vals,
+    double tol,
+    int max_iter,
+    double* out_disp,
+    double* out_von_mises,
+    int* out_iters);
+
+/* 4. Seismic Imaging (2D/3D 8th-Order Acoustic Wave Propagator + RTM Correlate) */
+
+AURA_API int aura_seismic_acoustic2d_step(
+    int nx, int nz,
+    double dx, double dz,
+    double dt,
+    const double* vel,
+    const double* damp,
+    const double* u_prev,
+    const double* u_curr,
+    double* u_next);
+
+AURA_API int aura_seismic_acoustic3d_step(
+    int nx, int ny, int nz,
+    double dx, double dy, double dz,
+    double dt,
+    const double* vel,
+    const double* damp,
+    const double* u_prev,
+    const double* u_curr,
+    double* u_next);
+
+AURA_API void aura_seismic_rtm_correlate(
+    int n_points,
+    const double* src_wave,
+    const double* rec_wave,
+    double* image,
+    double* illum);
+
 #ifdef __cplusplus
 }
 #endif
