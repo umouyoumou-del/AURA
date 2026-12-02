@@ -128,3 +128,22 @@ def ctrl_plan_spec_k(remaining: int, spec_draft_max: int, acceptance_ewma: float
     if k < 0:
         return 0
     return k
+
+def ctrl_dspark_varlen_k(confidences: list[float], max_k: int, min_cum_conf: float = 0.25, min_step_conf: float = 0.45) -> int:
+    """DSpark-style confidence-scheduled varlen verification: truncate low-confidence draft tail."""
+    limit = len(confidences)
+    if max_k < limit:
+        limit = max_k
+    if limit <= 0:
+        return 0
+    cum = 1.0
+    k = 0
+    while k < limit:
+        c = confidences[k]
+        if c < min_step_conf:
+            break
+        cum = cum * c
+        if cum < min_cum_conf:
+            break
+        k = k + 1
+    return k

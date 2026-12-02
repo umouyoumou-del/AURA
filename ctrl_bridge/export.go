@@ -102,3 +102,27 @@ func aura_ctrl_plan_spec_k(
 		isGreedy != 0,
 	))
 }
+
+//export aura_ctrl_dspark_varlen_k
+func aura_ctrl_dspark_varlen_k(
+	confPtr *C.double,
+	confLen C.int,
+	maxK C.int,
+	minCumConf C.double,
+	minStepConf C.double,
+) C.int {
+	if confPtr == nil || confLen <= 0 || maxK <= 0 {
+		return 0
+	}
+	src := unsafe.Slice(confPtr, int(confLen))
+	confs := make([]float64, int(confLen))
+	for i, v := range src {
+		confs[i] = float64(v)
+	}
+	return C.int(ctrl_dspark_varlen_k(
+		&rt.List[float64]{S: confs},
+		int(maxK),
+		float64(minCumConf),
+		float64(minStepConf),
+	))
+}
