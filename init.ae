@@ -147,3 +147,13 @@ def ctrl_dspark_varlen_k(confidences: list[float], max_k: int, min_cum_conf: flo
             break
         k = k + 1
     return k
+
+def ctrl_swa_replay_window(prompt_len: int, keep_tokens: int = 140, compact: bool = true) -> int:
+    """SWA bounded suffix replay window (DEEPINFER_YOCO_PREFILL_KEEP_TOKENS)."""
+    if prompt_len <= 0:
+        return 0
+    if not compact or keep_tokens <= 0:
+        return prompt_len
+    if prompt_len <= keep_tokens:
+        return prompt_len
+    return keep_tokens

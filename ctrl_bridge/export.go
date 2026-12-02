@@ -126,3 +126,16 @@ func aura_ctrl_dspark_varlen_k(
 		float64(minStepConf),
 	))
 }
+
+//export aura_ctrl_swa_replay_window
+func aura_ctrl_swa_replay_window(
+	promptLen C.int,
+	keepTokens C.int,
+	compact C.int,
+) C.int {
+	return C.int(ctrl_swa_replay_window(
+		int(promptLen),
+		int(keepTokens),
+		compact != 0,
+	))
+}
