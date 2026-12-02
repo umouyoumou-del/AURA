@@ -10,8 +10,8 @@ endif
 
 all: libaura.$(LIBEXT) bench_aura
 
-libaura.$(LIBEXT): src/aura.cpp include/aura.h
-	$(CXX) $(CXXFLAGS) -shared -o $@ src/aura.cpp
+libaura.$(LIBEXT): src/aura.cpp src/aura_sci.cpp include/aura.h
+	$(CXX) $(CXXFLAGS) -shared -o $@ src/aura.cpp src/aura_sci.cpp
 
 bench_aura: tests/bench_aura.cpp libaura.$(LIBEXT)
 	$(CXX) $(CXXFLAGS) -Wl,-rpath,'$$ORIGIN' -o $@ tests/bench_aura.cpp -L. -laura
