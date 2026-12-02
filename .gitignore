@@ -2,3 +2,5 @@ libaura.*
 bench_aura
 __pycache__/
 *.pyc
+libaura_ctrl.so
+libaura_ctrl.h
