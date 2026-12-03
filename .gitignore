@@ -1,6 +1,9 @@
-libaura.*
-bench_aura
+*.o
+*.so
+*.dylib
+*.a
+build/
 __pycache__/
 *.pyc
-libaura_ctrl.so
-libaura_ctrl.h
+bench_aura
+ctrl_bridge/_build/

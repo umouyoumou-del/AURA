@@ -445,3 +445,28 @@ func aura_ctrl_npu_sram_tile_m(m C.int, k C.int, n_tile C.int, sram_bytes C.int,
 func aura_ctrl_npu_quant_bits(snr_target_db C.double, is_attention_sink C.int) C.int {
 	return C.int(ctrl_npu_quant_bits(float64(snr_target_db), is_attention_sink != 0))
 }
+
+//export aura_ctrl_rt_arena_mb
+func aura_ctrl_rt_arena_mb(max_seq_len C.int, d_model C.int, n_experts C.int) C.int {
+	return C.int(ctrl_rt_arena_mb(int(max_seq_len), int(d_model), int(n_experts)))
+}
+
+//export aura_ctrl_rt_choose_executor
+func aura_ctrl_rt_choose_executor(n_tasks C.int, flops_per_task C.double) C.int {
+	return C.int(ctrl_rt_choose_executor(int(n_tasks), float64(flops_per_task)))
+}
+
+//export aura_ctrl_comm_select_algo
+func aura_ctrl_comm_select_algo(msg_bytes C.int, n_ranks C.int) C.int {
+	return C.int(ctrl_comm_select_algo(int(msg_bytes), int(n_ranks)))
+}
+
+//export aura_ctrl_llm_kv_quant_mode
+func aura_ctrl_llm_kv_quant_mode(ctx_len C.int, vram_budget_mb C.int) C.int {
+	return C.int(ctrl_llm_kv_quant_mode(int(ctx_len), int(vram_budget_mb)))
+}
+
+//export aura_ctrl_het_select_device
+func aura_ctrl_het_select_device(has_gpu C.int, has_npu C.int, flops C.double, arith_intensity C.double) C.int {
+	return C.int(ctrl_het_select_device(has_gpu != 0, has_npu != 0, float64(flops), float64(arith_intensity)))
+}

@@ -1140,7 +1140,6 @@ AURA_API int aura_cfd_ns3d_ibm_step(
     }
 
     // 3. Red-Black SOR pressure Poisson solver
-    const double diag = 2.0 * (inv_dx2 + inv_dy2 + inv_dz2);
     const double omega = 1.5;
     for (int it = 0; it < poisson_iters; ++it) {
         for (int color = 0; color < 2; ++color) {

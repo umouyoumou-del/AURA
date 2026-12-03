@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.9.0-init.ae"
+    return "2.0.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -764,3 +764,57 @@ def ctrl_npu_quant_bits(snr_target_db: float, is_attention_sink: bool) -> int:
     if snr_target_db >= 20.0:
         return 8
     return 4
+
+# ==============================================================================
+# v2.0.0 Flagship Runtime Control Plane — Arena, Executor, Collective, KV & Het
+# ==============================================================================
+
+def ctrl_rt_arena_mb(max_seq_len: int, d_model: int, n_experts: int) -> int:
+    """Size the 64B-aligned runtime Arena scratchpad in MiB."""
+    # 12 float buffers * max_seq_len * d_model * 4 bytes
+    bytes_est = float(max_seq_len) * float(d_model) * 48.0
+    if n_experts > 1:
+        bytes_est = bytes_est * 1.5
+    mb = int(bytes_est / 1048576.0) + 4
+    if mb < 4:
+        return 4
+    if mb > 1024:
+        return 1024
+    return mb
+
+def ctrl_rt_choose_executor(n_tasks: int, flops_per_task: float) -> int:
+    """Select execution engine: 0=inline single-thread, 1=work-stealing pool, 2=OpenMP."""
+    total = float(n_tasks) * flops_per_task
+    if n_tasks <= 1 or total < 16384.0:
+        return 0
+    if total < 4000000.0:
+        return 1
+    return 2
+
+def ctrl_comm_select_algo(msg_bytes: int, n_ranks: int) -> int:
+    """Select collective algorithm: 0=Direct/Tree (latency-bound), 1=Ring-AllReduce (BW-bound)."""
+    if n_ranks <= 2 or msg_bytes < 65536:
+        return 0
+    return 1
+
+def ctrl_llm_kv_quant_mode(ctx_len: int, vram_budget_mb: int) -> int:
+    """Select KV-cache precision mode: 0=FP16/FP32, 1=INT8/FP8, 2=INT4."""
+    if ctx_len >= 32768 and vram_budget_mb <= 16384:
+        return 2
+    if ctx_len >= 8192 and vram_budget_mb <= 24576:
+        return 1
+    return 0
+
+def ctrl_het_select_device(has_gpu: bool, has_npu: bool, flops: float, arith_intensity: float) -> int:
+    """Unified 3-tier heterogeneous device router: 0=CPU AVX-512, 1=NPU, 2=GPU."""
+    if flops < 200000.0:
+        return 0
+    if has_gpu and (flops >= 5000000.0 or arith_intensity >= 16.0):
+        return 2
+    if has_npu and arith_intensity >= 8.0:
+        return 1
+    if has_gpu:
+        return 2
+    if has_npu:
+        return 1
+    return 0

@@ -1,0 +1,39 @@
+name: AURA v2.0 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install NumPy
+        run: pip install numpy
+      - name: Build libaura.so (Zero Warnings, Incremental Parallel)
+        run: make -j2
+      - name: Run C++ Benchmark Self-Test
+        run: ./bench_aura
+      - name: Run Core Verification Suites
+        run: |
+          python3 tests/test_sci.py
+          python3 tests/test_physics.py
+          python3 tests/test_v06_industrial.py
+          python3 tests/test_biomed.py
+          python3 tests/test_render.py
+          python3 tests/test_quant.py
+          python3 tests/test_rapids.py
+          python3 tests/test_zk.py
+          python3 tests/test_video.py
+          python3 tests/test_net5g.py
+          python3 tests/test_robotics.py
+          python3 tests/test_v16_ultra.py
+          python3 tests/test_v17_apex.py
+          python3 tests/test_v18_zenith.py

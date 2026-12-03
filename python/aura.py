@@ -146,6 +146,7 @@ class AuraRobEdge2D(ctypes.Structure):
     ]
 
 
+AURA_TP_TASK_CB = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
 AURA_OPT_FG_CB = ctypes.CFUNCTYPE(
     ctypes.c_double,
     ctypes.c_int,
@@ -1047,6 +1048,89 @@ class Aura:
         ]
         self._lib.aura_npu_run_compiled_graph.restype = ctypes.c_int
 
+        # v2.0.0 Flagship Unified Runtime
+        self._lib.aura_arena_create.argtypes = [ctypes.c_size_t]
+        self._lib.aura_arena_create.restype = ctypes.c_void_p
+        self._lib.aura_arena_alloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+        self._lib.aura_arena_alloc.restype = ctypes.c_void_p
+        self._lib.aura_arena_reset.argtypes = [ctypes.c_void_p]
+        self._lib.aura_arena_reset.restype = None
+        self._lib.aura_arena_used_bytes.argtypes = [ctypes.c_void_p]
+        self._lib.aura_arena_used_bytes.restype = ctypes.c_size_t
+        self._lib.aura_arena_peak_bytes.argtypes = [ctypes.c_void_p]
+        self._lib.aura_arena_peak_bytes.restype = ctypes.c_size_t
+        self._lib.aura_arena_destroy.argtypes = [ctypes.c_void_p]
+        self._lib.aura_arena_destroy.restype = None
+
+        self._lib.aura_native_ctrl_available.argtypes = []
+        self._lib.aura_native_ctrl_available.restype = ctypes.c_int
+        self._lib.aura_native_ctrl_version.argtypes = []
+        self._lib.aura_native_ctrl_version.restype = ctypes.c_char_p
+        self._lib.aura_native_ctrl_arena_mb.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        self._lib.aura_native_ctrl_arena_mb.restype = ctypes.c_int
+
+        self._lib.aura_llm_layer_forward_f32.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int,
+            ctypes.c_float, ctypes.c_float,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_llm_layer_forward_f32.restype = ctypes.c_int
+
+        self._lib.aura_safetensors_open.argtypes = [ctypes.c_char_p]
+        self._lib.aura_safetensors_open.restype = ctypes.c_void_p
+        self._lib.aura_safetensors_num_tensors.argtypes = [ctypes.c_void_p]
+        self._lib.aura_safetensors_num_tensors.restype = ctypes.c_int
+        self._lib.aura_safetensors_find.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p,
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int64),
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        self._lib.aura_safetensors_find.restype = ctypes.c_int
+        self._lib.aura_safetensors_load_f32.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t]
+        self._lib.aura_safetensors_load_f32.restype = ctypes.c_int
+        self._lib.aura_safetensors_close.argtypes = [ctypes.c_void_p]
+        self._lib.aura_safetensors_close.restype = None
+
+        self._lib.aura_bpe_encode.argtypes = [
+            ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_bpe_encode.restype = ctypes.c_int
+        self._lib.aura_bpe_decode.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_bpe_decode.restype = ctypes.c_int
+
+        self._lib.aura_gpu_probe_cuda.argtypes = [
+            ctypes.POINTER(ctypes.c_int), ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint64),
+        ]
+        self._lib.aura_gpu_probe_cuda.restype = ctypes.c_int
+
+        self._lib.aura_tp_create.argtypes = [ctypes.c_int]
+        self._lib.aura_tp_create.restype = ctypes.c_void_p
+        self._lib.aura_tp_parallel_for.argtypes = [ctypes.c_void_p, ctypes.c_int, AURA_TP_TASK_CB, ctypes.c_void_p]
+        self._lib.aura_tp_parallel_for.restype = ctypes.c_int
+        self._lib.aura_tp_destroy.argtypes = [ctypes.c_void_p]
+        self._lib.aura_tp_destroy.restype = None
+
+        self._lib.aura_comm_ring_allreduce_f32.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+        self._lib.aura_comm_ring_allreduce_f32.restype = ctypes.c_int
+        self._lib.aura_comm_moe_alltoall_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_comm_moe_alltoall_f32.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -1159,6 +1243,16 @@ class Aura:
                 self._ctrl.aura_ctrl_npu_sram_tile_m.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_npu_quant_bits.argtypes = [ctypes.c_double, ctypes.c_int]
                 self._ctrl.aura_ctrl_npu_quant_bits.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rt_arena_mb.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_rt_arena_mb.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rt_choose_executor.argtypes = [ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_rt_choose_executor.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_comm_select_algo.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_comm_select_algo.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_llm_kv_quant_mode.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_llm_kv_quant_mode.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_het_select_device.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_het_select_device.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -3569,3 +3663,288 @@ class Aura:
         if rc != 0:
             raise RuntimeError(f"aura_npu_run_compiled_graph failed with code {rc}")
         return out_arrs
+
+
+    # -------- v2.0.0 Flagship Unified Runtime Wrappers --------
+
+    def ctrl_rt_arena_mb(self, max_seq_len: int, d_model: int, n_experts: int = 1) -> int:
+        return self._record_ctrl(
+            "rt_arena_mb",
+            int(self._ctrl.aura_ctrl_rt_arena_mb(int(max_seq_len), int(d_model), int(n_experts))),
+            max_seq_len=max_seq_len, d_model=d_model, n_experts=n_experts,
+        )
+
+    def ctrl_rt_choose_executor(self, n_tasks: int, flops_per_task: float) -> int:
+        return self._record_ctrl(
+            "rt_choose_executor",
+            int(self._ctrl.aura_ctrl_rt_choose_executor(int(n_tasks), float(flops_per_task))),
+            n_tasks=n_tasks, flops_per_task=flops_per_task,
+        )
+
+    def ctrl_comm_select_algo(self, msg_bytes: int, n_ranks: int) -> int:
+        return self._record_ctrl(
+            "comm_select_algo",
+            int(self._ctrl.aura_ctrl_comm_select_algo(int(msg_bytes), int(n_ranks))),
+            msg_bytes=msg_bytes, n_ranks=n_ranks,
+        )
+
+    def ctrl_llm_kv_quant_mode(self, ctx_len: int, vram_budget_mb: int = 16384) -> int:
+        return self._record_ctrl(
+            "llm_kv_quant_mode",
+            int(self._ctrl.aura_ctrl_llm_kv_quant_mode(int(ctx_len), int(vram_budget_mb))),
+            ctx_len=ctx_len, vram_budget_mb=vram_budget_mb,
+        )
+
+    def ctrl_het_select_device(self, has_gpu: bool, has_npu: bool, flops: float, arith_intensity: float) -> int:
+        return self._record_ctrl(
+            "het_select_device",
+            int(self._ctrl.aura_ctrl_het_select_device(1 if has_gpu else 0, 1 if has_npu else 0, float(flops), float(arith_intensity))),
+            has_gpu=has_gpu, has_npu=has_npu, flops=flops,
+        )
+
+    def native_ctrl_info(self) -> dict[str, Any]:
+        avail = bool(self._lib.aura_native_ctrl_available())
+        ver = self._lib.aura_native_ctrl_version().decode("utf-8") if avail else "unavailable"
+        return {"available": avail, "version": ver}
+
+    def arena_create(self, capacity_bytes: int | None = None, max_seq_len: int = 512, d_model: int = 256, n_experts: int = 1) -> int:
+        if capacity_bytes is None:
+            mb = self.ctrl_rt_arena_mb(max_seq_len, d_model, n_experts) if self._ctrl is not None else 16
+            capacity_bytes = mb * 1024 * 1024
+        ptr = self._lib.aura_arena_create(int(capacity_bytes))
+        if not ptr:
+            raise MemoryError("aura_arena_create failed")
+        return int(ptr)
+
+    def arena_alloc_addr(self, arena_handle: int, nbytes: int) -> int:
+        ptr = self._lib.aura_arena_alloc(ctypes.c_void_p(arena_handle), int(nbytes))
+        if not ptr:
+            raise MemoryError("aura_arena_alloc failed")
+        return int(ptr)
+
+    def arena_reset(self, arena_handle: int) -> None:
+        self._lib.aura_arena_reset(ctypes.c_void_p(arena_handle))
+
+    def arena_stats(self, arena_handle: int) -> dict[str, int]:
+        h = ctypes.c_void_p(arena_handle)
+        return {
+            "used_bytes": int(self._lib.aura_arena_used_bytes(h)),
+            "peak_bytes": int(self._lib.aura_arena_peak_bytes(h)),
+        }
+
+    def arena_destroy(self, arena_handle: int) -> None:
+        self._lib.aura_arena_destroy(ctypes.c_void_p(arena_handle))
+
+    def llm_layer_forward(self, arena_handle: int, x_in, layer_weights: dict[str, Any],
+                          k_cache, v_cache, pos_offset: int = 0,
+                          n_heads: int = 4, n_kv_heads: int = 2,
+                          top_k: int = 2, rms_eps: float = 1e-5, rope_theta: float = 10000.0):
+        import numpy as np
+        xa = np.ascontiguousarray(x_in, dtype=np.float32)
+        seq_len, d_model = xa.shape
+        max_seq_len = k_cache.shape[1]
+        head_dim = k_cache.shape[2]
+        if self._ctrl is not None:
+            self.ctrl_llm_kv_quant_mode(pos_offset + seq_len, 16384)
+        w_rms_a = np.ascontiguousarray(layer_weights["w_rms_attn"], dtype=np.float32)
+        wq = np.ascontiguousarray(layer_weights["w_q"], dtype=np.float32)
+        wk = np.ascontiguousarray(layer_weights["w_k"], dtype=np.float32)
+        wv = np.ascontiguousarray(layer_weights["w_v"], dtype=np.float32)
+        wo = np.ascontiguousarray(layer_weights["w_o"], dtype=np.float32)
+        w_rms_f = np.ascontiguousarray(layer_weights["w_rms_ffn"], dtype=np.float32)
+        wg = np.ascontiguousarray(layer_weights["w_gate"], dtype=np.float32)
+        wu = np.ascontiguousarray(layer_weights["w_up"], dtype=np.float32)
+        wd = np.ascontiguousarray(layer_weights["w_down"], dtype=np.float32)
+        rw = layer_weights.get("router_w")
+        if wg.ndim == 3:
+            n_experts, d_inter, _ = wg.shape
+            rw_a = np.ascontiguousarray(rw, dtype=np.float32)
+            rw_ptr = rw_a.ctypes.data
+        else:
+            n_experts = 1
+            d_inter, _ = wg.shape
+            rw_ptr = None
+
+        out = np.zeros_like(xa)
+        self.arena_reset(arena_handle)
+        rc = self._lib.aura_llm_layer_forward_f32(
+            ctypes.c_void_p(arena_handle),
+            seq_len, int(pos_offset), max_seq_len,
+            d_model, int(n_heads), int(n_kv_heads), head_dim, d_inter,
+            n_experts, int(top_k),
+            float(rms_eps), float(rope_theta),
+            xa.ctypes.data, w_rms_a.ctypes.data,
+            wq.ctypes.data, wk.ctypes.data, wv.ctypes.data, wo.ctypes.data,
+            w_rms_f.ctypes.data, rw_ptr,
+            wg.ctypes.data, wu.ctypes.data, wd.ctypes.data,
+            k_cache.ctypes.data, v_cache.ctypes.data, out.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_llm_layer_forward_f32 failed with code {rc}")
+        return out
+
+    @staticmethod
+    def save_safetensors(filepath: str | Path, tensors: dict[str, tuple[Any, str]], metadata: dict[str, str] | None = None) -> None:
+        """Write a standard HuggingFace .safetensors file supporting F32, F16, and BF16."""
+        import json
+        import struct
+        import numpy as np
+        header: dict[str, Any] = {}
+        if metadata:
+            header["__metadata__"] = dict(metadata)
+        blobs: list[bytes] = []
+        offset = 0
+        for name, (arr, dt_str) in tensors.items():
+            dt_u = dt_str.upper()
+            if dt_u == "F32":
+                a_c = np.ascontiguousarray(arr, dtype=np.float32)
+                raw = a_c.tobytes()
+                shp = list(a_c.shape)
+            elif dt_u == "F16":
+                a_c = np.ascontiguousarray(arr, dtype=np.float16)
+                raw = a_c.tobytes()
+                shp = list(a_c.shape)
+            elif dt_u == "BF16":
+                a_f32 = np.ascontiguousarray(arr, dtype=np.float32)
+                u32 = a_f32.view(np.uint32)
+                bf16 = ((u32 + 0x7FFF + ((u32 >> 16) & 1)) >> 16).astype(np.uint16)
+                raw = bf16.tobytes()
+                shp = list(a_f32.shape)
+            else:
+                raise ValueError(f"Unsupported dtype {dt_str}")
+            header[name] = {"dtype": dt_u, "shape": shp, "data_offsets": [offset, offset + len(raw)]}
+            blobs.append(raw)
+            offset += len(raw)
+        hdr_bytes = json.dumps(header, separators=(",", ":")).encode("utf-8")
+        pad = (8 - (len(hdr_bytes) % 8)) % 8
+        hdr_bytes += b" " * pad
+        with open(filepath, "wb") as f:
+            f.write(struct.pack("<Q", len(hdr_bytes)))
+            f.write(hdr_bytes)
+            for b in blobs:
+                f.write(b)
+
+    def safetensors_load_all_f32(self, filepath: str | Path, tensor_names: list[str]) -> dict[str, Any]:
+        import numpy as np
+        st = self._lib.aura_safetensors_open(str(Path(filepath).resolve()).encode("utf-8"))
+        if not st:
+            raise RuntimeError(f"Failed to mmap safetensors file: {filepath}")
+        try:
+            out: dict[str, Any] = {}
+            for name in tensor_names:
+                nb = name.encode("utf-8")
+                dptr = ctypes.c_void_p(0)
+                dt = ctypes.c_int(0)
+                ndim = ctypes.c_int(0)
+                shp = (ctypes.c_int64 * 8)()
+                nbytes = ctypes.c_size_t(0)
+                rc = self._lib.aura_safetensors_find(
+                    ctypes.c_void_p(st), nb,
+                    ctypes.byref(dptr), ctypes.byref(dt), ctypes.byref(ndim), shp, ctypes.byref(nbytes),
+                )
+                if rc != 0 or not dptr.value:
+                    raise KeyError(f"Tensor '{name}' not found in {filepath} (rc={rc})")
+                shape_t = tuple(int(shp[i]) for i in range(ndim.value))
+                arr = np.zeros(shape_t, dtype=np.float32)
+                rc2 = self._lib.aura_safetensors_load_f32(ctypes.c_void_p(st), nb, arr.ctypes.data, arr.size)
+                if rc2 != 0:
+                    raise RuntimeError(f"aura_safetensors_load_f32 failed on '{name}' (rc={rc2})")
+                out[name] = arr
+            return out
+        finally:
+            self._lib.aura_safetensors_close(ctypes.c_void_p(st))
+
+    def bpe_encode(self, text: str | bytes, merges: list[tuple[int, int, int]]):
+        import numpy as np
+        raw = text.encode("utf-8") if isinstance(text, str) else bytes(text)
+        nm = len(merges)
+        ml = np.array([m[0] for m in merges], dtype=np.int32) if nm > 0 else None
+        mr = np.array([m[1] for m in merges], dtype=np.int32) if nm > 0 else None
+        mo = np.array([m[2] for m in merges], dtype=np.int32) if nm > 0 else None
+        cap = max(16, len(raw) + 4)
+        out = np.zeros(cap, dtype=np.int32)
+        nt = ctypes.c_int(0)
+        self._lib.aura_bpe_encode(
+            raw, len(raw), nm,
+            ml.ctypes.data if ml is not None else None,
+            mr.ctypes.data if mr is not None else None,
+            mo.ctypes.data if mo is not None else None,
+            cap, out.ctypes.data, ctypes.byref(nt),
+        )
+        return out[:nt.value].copy()
+
+    def bpe_decode(self, tokens, merges: list[tuple[int, int, int]]) -> bytes:
+        import numpy as np
+        ta = np.ascontiguousarray(tokens, dtype=np.int32)
+        nm = len(merges)
+        ml = np.array([m[0] for m in merges], dtype=np.int32) if nm > 0 else None
+        mr = np.array([m[1] for m in merges], dtype=np.int32) if nm > 0 else None
+        mo = np.array([m[2] for m in merges], dtype=np.int32) if nm > 0 else None
+        cap = max(64, len(ta) * (2 ** min(nm, 10)))
+        buf = np.zeros(cap, dtype=np.uint8)
+        nb = ctypes.c_int(0)
+        self._lib.aura_bpe_decode(
+            ta.ctypes.data, len(ta), nm,
+            ml.ctypes.data if ml is not None else None,
+            mr.ctypes.data if mr is not None else None,
+            mo.ctypes.data if mo is not None else None,
+            cap, buf.ctypes.data, ctypes.byref(nb),
+        )
+        return bytes(buf[:nb.value])
+
+    def gpu_probe_cuda(self) -> dict[str, Any]:
+        cnt = ctypes.c_int(0)
+        name_buf = ctypes.create_string_buffer(128)
+        vram = ctypes.c_uint64(0)
+        self._lib.aura_gpu_probe_cuda(ctypes.byref(cnt), name_buf, 128, ctypes.byref(vram))
+        return {
+            "device_count": int(cnt.value),
+            "device_name": name_buf.value.decode("utf-8", errors="replace"),
+            "vram_bytes": int(vram.value),
+        }
+
+    def tp_parallel_map(self, n_tasks: int, fn: Callable[[int, int], None], n_threads: int = 0, flops_per_task: float = 50000.0) -> int:
+        mode = self.ctrl_rt_choose_executor(n_tasks, flops_per_task) if self._ctrl is not None else 1
+        if mode == 0:
+            for i in range(n_tasks):
+                fn(i, 0)
+            return mode
+        pool = self._lib.aura_tp_create(int(n_threads))
+        try:
+            @AURA_TP_TASK_CB
+            def _cb(idx, tid, _ud):
+                fn(int(idx), int(tid))
+
+            self._lib.aura_tp_parallel_for(ctypes.c_void_p(pool), int(n_tasks), _cb, None)
+            return mode
+        finally:
+            self._lib.aura_tp_destroy(ctypes.c_void_p(pool))
+
+    def comm_ring_allreduce(self, rank_arrays: list, op: int = 0):
+        import numpy as np
+        arrs = [np.ascontiguousarray(a, dtype=np.float32).copy() for a in rank_arrays]
+        nr = len(arrs)
+        cnt = arrs[0].size
+        if self._ctrl is not None:
+            self.ctrl_comm_select_algo(cnt * 4, nr)
+        ptrs = (ctypes.c_void_p * nr)(*[a.ctypes.data for a in arrs])
+        rc = self._lib.aura_comm_ring_allreduce_f32(nr, cnt, ptrs, int(op))
+        if rc != 0:
+            raise RuntimeError(f"aura_comm_ring_allreduce_f32 failed with code {rc}")
+        return arrs
+
+    def comm_moe_alltoall(self, send_counts, send_bufs: list):
+        import numpy as np
+        sc = np.ascontiguousarray(send_counts, dtype=np.int32)
+        nr = sc.shape[0]
+        s_arrs = [np.ascontiguousarray(b, dtype=np.float32) for b in send_bufs]
+        d_model = s_arrs[0].shape[1]
+        rc_mat = sc.T.copy()
+        r_arrs = [np.zeros((int(rc_mat[r].sum()), d_model), dtype=np.float32) for r in range(nr)]
+        s_ptrs = (ctypes.c_void_p * nr)(*[b.ctypes.data for b in s_arrs])
+        r_ptrs = (ctypes.c_void_p * nr)(*[b.ctypes.data for b in r_arrs])
+        out_rc = np.zeros_like(sc)
+        rc = self._lib.aura_comm_moe_alltoall_f32(nr, d_model, sc.ctypes.data, s_ptrs, out_rc.ctypes.data, r_ptrs)
+        if rc != 0:
+            raise RuntimeError(f"aura_comm_moe_alltoall_f32 failed with code {rc}")
+        return out_rc, r_arrs

@@ -415,6 +415,7 @@ AURA_API int aura_rt_pathtrace_bvh(
     float* out_albedo,
     float* out_normal,
     float* out_depth) {
+    (void)n_verts;
     if (width <= 0 || height <= 0 || spp <= 0 || !cam_pos || !cam_lookat || !cam_up ||
         !verts || !tris || n_tris <= 0 || !mats || n_mats <= 0 || !out_rgb)
         return -1;

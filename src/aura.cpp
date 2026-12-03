@@ -289,7 +289,7 @@ static void rmsnorm_scalar(const float* x, const float* w, float* out, int rows,
 }
 
 /* Shared B-panel packer: packs B[n0..n0+nr-1, k0..k0+kc-1] transposed into bp[kc, NR] */
-static inline void pack_b_panel(const float* B, float* bp, int N, int K, int n0, int nr, int k0, int kc, int NR) {
+static inline void pack_b_panel(const float* B, float* bp, int /*N*/, int K, int n0, int nr, int k0, int kc, int NR) {
     for (int k = 0; k < kc; ++k) {
         float* dst = bp + (size_t)k * NR;
         int j = 0;

@@ -810,7 +810,7 @@ AURA_API int aura_fea_solve_3d_tet4(
             X[a][1] = coords[3 * nd[a] + 1];
             X[a][2] = coords[3 * nd[a] + 2];
         }
-        double dN[4][3], vol = 0.0;
+        double dN[4][3] = {{0.0}}, vol = 0.0;
         if (!tet_grads(X, dN, vol)) return -1;
 
         double B[6][12] = {{0.0}};
@@ -871,7 +871,7 @@ AURA_API int aura_fea_solve_3d_tet4(
                 ue[3 * a + 1] = out_disp[3 * nd[a] + 1];
                 ue[3 * a + 2] = out_disp[3 * nd[a] + 2];
             }
-            double dN[4][3], vol = 0.0;
+            double dN[4][3] = {{0.0}}, vol = 0.0;
             tet_grads(X, dN, vol);
             double eps_v[6] = {0.0};
             for (int a = 0; a < 4; ++a) {

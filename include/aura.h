@@ -1683,6 +1683,109 @@ AURA_API int aura_npu_run_compiled_graph(
     int n_inputs, const void* const* inputs, const size_t* input_bytes,
     int n_outputs, void* const* outputs, const size_t* output_bytes);
 
+
+/* ---------------- v2.0.0 Flagship Unified Runtime ---------------- */
+enum {
+    AURA_DTYPE_F32  = 0,
+    AURA_DTYPE_F16  = 1,
+    AURA_DTYPE_BF16 = 2,
+    AURA_DTYPE_I8   = 3,
+    AURA_DTYPE_I32  = 4,
+    AURA_DTYPE_I64  = 5
+};
+
+typedef struct aura_arena_s aura_arena_t;
+typedef struct aura_safetensors_s aura_safetensors_t;
+typedef struct aura_threadpool_s aura_threadpool_t;
+typedef void (*aura_tp_task_fn)(int task_idx, int thread_id, void* user_data);
+
+AURA_API aura_arena_t* aura_arena_create(size_t initial_capacity_bytes);
+AURA_API void*         aura_arena_alloc(aura_arena_t* arena, size_t bytes);
+AURA_API void          aura_arena_reset(aura_arena_t* arena);
+AURA_API size_t        aura_arena_used_bytes(const aura_arena_t* arena);
+AURA_API size_t        aura_arena_peak_bytes(const aura_arena_t* arena);
+AURA_API void          aura_arena_destroy(aura_arena_t* arena);
+
+AURA_API int           aura_native_ctrl_available(void);
+AURA_API const char*   aura_native_ctrl_version(void);
+AURA_API int           aura_native_ctrl_arena_mb(int max_seq_len, int d_model, int n_experts);
+
+AURA_API int aura_llm_layer_forward_f32(
+    aura_arena_t* arena,
+    int seq_len, int pos_offset, int max_seq_len,
+    int d_model, int n_heads, int n_kv_heads, int head_dim, int d_inter,
+    int n_experts, int top_k,
+    float rms_eps, float rope_theta,
+    const float* x_in,
+    const float* w_rms_attn,
+    const float* w_q, const float* w_k, const float* w_v, const float* w_o,
+    const float* w_rms_ffn,
+    const float* router_w,
+    const float* w_gate, const float* w_up, const float* w_down,
+    float* k_cache, float* v_cache,
+    float* out_x);
+
+AURA_API aura_safetensors_t* aura_safetensors_open(const char* filepath);
+AURA_API int  aura_safetensors_num_tensors(const aura_safetensors_t* st);
+AURA_API int  aura_safetensors_find(
+    const aura_safetensors_t* st,
+    const char* name,
+    const void** out_data_ptr,
+    int* out_dtype,
+    int* out_ndim,
+    int64_t out_shape[8],
+    size_t* out_nbytes);
+AURA_API int  aura_safetensors_load_f32(
+    const aura_safetensors_t* st,
+    const char* name,
+    float* out_f32,
+    size_t max_elems);
+AURA_API void aura_safetensors_close(aura_safetensors_t* st);
+
+AURA_API int aura_bpe_encode(
+    const uint8_t* text, int text_len,
+    int n_merges,
+    const int32_t* merge_left,
+    const int32_t* merge_right,
+    const int32_t* merge_out,
+    int max_tokens,
+    int32_t* out_tokens,
+    int* out_n_tokens);
+
+AURA_API int aura_bpe_decode(
+    const int32_t* tokens, int n_tokens,
+    int n_merges,
+    const int32_t* merge_left,
+    const int32_t* merge_right,
+    const int32_t* merge_out,
+    int max_bytes,
+    uint8_t* out_bytes,
+    int* out_len);
+
+AURA_API int aura_gpu_probe_cuda(
+    int* out_device_count,
+    char* out_first_name,
+    int max_name_len,
+    uint64_t* out_vram_bytes);
+
+AURA_API aura_threadpool_t* aura_tp_create(int n_threads);
+AURA_API int  aura_tp_parallel_for(aura_threadpool_t* pool, int n_tasks, aura_tp_task_fn fn, void* user_data);
+AURA_API void aura_tp_destroy(aura_threadpool_t* pool);
+
+AURA_API int aura_comm_ring_allreduce_f32(
+    int n_ranks,
+    int count,
+    float* const* rank_buffers,
+    int op);
+
+AURA_API int aura_comm_moe_alltoall_f32(
+    int n_ranks,
+    int d_model,
+    const int32_t* send_counts,
+    const float* const* send_bufs,
+    int32_t* out_recv_counts,
+    float* const* out_recv_bufs);
+
 #ifdef __cplusplus
 }
 #endif
