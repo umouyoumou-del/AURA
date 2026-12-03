@@ -909,6 +909,80 @@ class Aura:
         ]
         self._lib.aura_rob_ukf_fuse_2d.restype = ctypes.c_int
 
+        # v1.8.0 Zenith
+        self._lib.aura_llm_moe_topk_dispatch_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_llm_moe_topk_dispatch_f32.restype = ctypes.c_int
+        self._lib.aura_llm_paged_attn_decode_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_llm_paged_attn_decode_f32.restype = ctypes.c_int
+        self._lib.aura_sci_kmeans_pp_f64.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_sci_kmeans_pp_f64.restype = ctypes.c_int
+        self._lib.aura_pde_multigrid_poisson2d_f64.argtypes = [
+            ctypes.c_int, ctypes.c_double, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_pde_multigrid_poisson2d_f64.restype = ctypes.c_int
+        self._lib.aura_fin_american_crr_greeks.argtypes = [
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_int, ctypes.c_int, ctypes.POINTER(AuraFinGreeks),
+        ]
+        self._lib.aura_fin_american_crr_greeks.restype = ctypes.c_int
+        self._lib.aura_fin_black_litterman.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_black_litterman.restype = ctypes.c_int
+        self._lib.aura_graph_mst_kruskal.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_mst_kruskal.restype = ctypes.c_int
+        self._lib.aura_zk_fri_fold_goldilocks.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_uint64, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_fri_fold_goldilocks.restype = ctypes.c_int
+        self._lib.aura_crypto_chacha20_poly1305_seal.argtypes = [
+            ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int,
+            ctypes.c_char_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_chacha20_poly1305_seal.restype = ctypes.c_int
+        self._lib.aura_crypto_chacha20_poly1305_open.argtypes = [
+            ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int,
+            ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_chacha20_poly1305_open.restype = ctypes.c_int
+        self._lib.aura_vid_homography_ransac.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_int, ctypes.c_uint64,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_homography_ransac.restype = ctypes.c_int
+        self._lib.aura_phy5g_polar_encode.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+        self._lib.aura_phy5g_polar_encode.restype = ctypes.c_int
+        self._lib.aura_phy5g_polar_decode_sc.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        self._lib.aura_phy5g_polar_decode_sc.restype = ctypes.c_int
+        self._lib.aura_rob_dwa_plan_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_dwa_plan_2d.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -1003,6 +1077,18 @@ class Aura:
                 self._ctrl.aura_ctrl_rob_ukf_kappa.restype = ctypes.c_double
                 self._ctrl.aura_ctrl_zk_poseidon_rounds.argtypes = [ctypes.c_int]
                 self._ctrl.aura_ctrl_zk_poseidon_rounds.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_llm_moe_capacity.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_llm_moe_capacity.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_pde_mg_cycles.argtypes = [ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_pde_mg_cycles.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_fin_bl_tau.argtypes = [ctypes.c_int]
+                self._ctrl.aura_ctrl_fin_bl_tau.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_vid_ransac_iters.argtypes = [ctypes.c_double, ctypes.c_int]
+                self._ctrl.aura_ctrl_vid_ransac_iters.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_phy5g_polar_rate_k.argtypes = [ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_phy5g_polar_rate_k.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_dwa_sim_time.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_rob_dwa_sim_time.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -2997,3 +3083,244 @@ class Aura:
             float(q_accel), float(q_yawrate), float(r_gps), float(kappa), out.ctypes.data,
         )
         return out
+
+
+    # -------- v1.8.0 Zenith Cross-Domain Wrappers (init.ae Auto-Orchestrated) --------
+
+    def ctrl_llm_moe_capacity(self, n_tokens: int, top_k: int, n_experts: int, capacity_factor: float = 1.25) -> int:
+        return self._record_ctrl("llm_moe_capacity", int(self._ctrl.aura_ctrl_llm_moe_capacity(int(n_tokens), int(top_k), int(n_experts), float(capacity_factor))), n_tokens=n_tokens, top_k=top_k, n_experts=n_experts)
+
+    def ctrl_pde_mg_cycles(self, grid_n: int, tol: float = 1e-8) -> int:
+        return self._record_ctrl("pde_mg_cycles", int(self._ctrl.aura_ctrl_pde_mg_cycles(int(grid_n), float(tol))), grid_n=grid_n, tol=tol)
+
+    def ctrl_fin_bl_tau(self, n_obs: int = 60) -> float:
+        return self._record_ctrl("fin_bl_tau", float(self._ctrl.aura_ctrl_fin_bl_tau(int(n_obs))), n_obs=n_obs)
+
+    def ctrl_vid_ransac_iters(self, outlier_ratio: float = 0.30, min_samples: int = 4) -> int:
+        return self._record_ctrl("vid_ransac_iters", int(self._ctrl.aura_ctrl_vid_ransac_iters(float(outlier_ratio), int(min_samples))), outlier_ratio=outlier_ratio)
+
+    def ctrl_phy5g_polar_rate_k(self, n_code: int, snr_db: float = 4.0) -> int:
+        return self._record_ctrl("phy5g_polar_rate_k", int(self._ctrl.aura_ctrl_phy5g_polar_rate_k(int(n_code), float(snr_db))), n_code=n_code, snr_db=snr_db)
+
+    def ctrl_rob_dwa_sim_time(self, cur_speed: float, min_obs_dist: float) -> float:
+        return self._record_ctrl("rob_dwa_sim_time", float(self._ctrl.aura_ctrl_rob_dwa_sim_time(float(cur_speed), float(min_obs_dist))), cur_speed=cur_speed, min_obs_dist=min_obs_dist)
+
+    def llm_moe_topk_dispatch(self, x, router_w, w_gate, w_up, w_down, top_k: int = 2, capacity_factor: float = 1.25):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        rw = np.ascontiguousarray(router_w, dtype=np.float32)
+        wg = np.ascontiguousarray(w_gate, dtype=np.float32)
+        wu = np.ascontiguousarray(w_up, dtype=np.float32)
+        wd = np.ascontiguousarray(w_down, dtype=np.float32)
+        n_tok, d_model = xa.shape
+        n_exp, d_inter, _ = wg.shape
+        cap = self.ctrl_llm_moe_capacity(n_tok, top_k, n_exp, capacity_factor) if self._ctrl is not None else n_tok
+        out = np.zeros_like(xa)
+        cnts = np.zeros(n_exp, dtype=np.int32)
+        rc = self._lib.aura_llm_moe_topk_dispatch_f32(
+            n_tok, d_model, d_inter, n_exp, int(top_k),
+            xa.ctypes.data, rw.ctypes.data, wg.ctypes.data, wu.ctypes.data, wd.ctypes.data,
+            out.ctypes.data, cnts.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_llm_moe_topk_dispatch_f32 failed with code {rc}")
+        return out, cnts, cap
+
+    def llm_paged_attn_decode(self, q, k_cache, v_cache, block_tables, context_lens, scale: float = 0.0):
+        import numpy as np
+        qa = np.ascontiguousarray(q, dtype=np.float32)
+        kc = np.ascontiguousarray(k_cache, dtype=np.float32)
+        vc = np.ascontiguousarray(v_cache, dtype=np.float32)
+        bt = np.ascontiguousarray(block_tables, dtype=np.int32)
+        cl = np.ascontiguousarray(context_lens, dtype=np.int32)
+        B, H, D = qa.shape
+        _, blk_sz, H_kv, _ = kc.shape
+        max_blks = bt.shape[1]
+        if self._ctrl is not None and len(cl) > 0:
+            self.ctrl_llm_flash_tile_size(int(np.max(cl)), D)
+        out = np.zeros_like(qa)
+        rc = self._lib.aura_llm_paged_attn_decode_f32(
+            B, H, H_kv, D, blk_sz, max_blks,
+            qa.ctypes.data, kc.ctypes.data, vc.ctypes.data,
+            bt.ctypes.data, cl.ctypes.data, float(scale), out.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_llm_paged_attn_decode_f32 failed with code {rc}")
+        return out
+
+    def sci_kmeans_pp(self, data, k: int, max_iter: int = 100, seed: int = 42):
+        import numpy as np
+        da = np.ascontiguousarray(data, dtype=np.float64)
+        n, dim = da.shape
+        cent = np.zeros((k, dim), dtype=np.float64)
+        lbl = np.zeros(n, dtype=np.int32)
+        iner = ctypes.c_double(0.0)
+        rc = self._lib.aura_sci_kmeans_pp_f64(n, dim, int(k), int(max_iter), int(seed), da.ctypes.data, cent.ctypes.data, lbl.ctypes.data, ctypes.byref(iner))
+        if rc != 0:
+            raise RuntimeError(f"aura_sci_kmeans_pp_f64 failed with code {rc}")
+        return cent, lbl, iner.value
+
+    def pde_multigrid_poisson2d(self, rhs, domain_len: float = 1.0, n_vcycles: int | None = None,
+                                tol: float = 1e-9, pre_sweeps: int = 3, post_sweeps: int = 3, u0=None):
+        import numpy as np
+        fa = np.ascontiguousarray(rhs, dtype=np.float64)
+        n, n2 = fa.shape
+        assert n == n2, "Poisson 2D grid must be square (2^k + 1)"
+        if n_vcycles is None:
+            n_vcycles = self.ctrl_pde_mg_cycles(n, tol) if self._ctrl is not None else 10
+        u = np.zeros_like(fa) if u0 is None else np.ascontiguousarray(u0, dtype=np.float64).copy()
+        rn = ctypes.c_double(0.0)
+        rc = self._lib.aura_pde_multigrid_poisson2d_f64(
+            n, float(domain_len), fa.ctypes.data, int(n_vcycles), int(pre_sweeps), int(post_sweeps),
+            u.ctypes.data, ctypes.byref(rn),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_pde_multigrid_poisson2d_f64 failed with code {rc}")
+        return u, rn.value
+
+    def fin_american_crr_greeks(self, S0: float, K: float, r: float, q: float, sigma: float, T: float,
+                                is_call: bool = False, n_steps: int = 400):
+        out = AuraFinGreeks()
+        rc = self._lib.aura_fin_american_crr_greeks(
+            float(S0), float(K), float(r), float(q), float(sigma), float(T),
+            1 if is_call else 0, int(n_steps), ctypes.byref(out),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_fin_american_crr_greeks failed with code {rc}")
+        return {k: getattr(out, k) for k, _ in AuraFinGreeks._fields_}
+
+    def fin_black_litterman(self, cov, w_mkt, P_views, Q_views, omega_diag,
+                            risk_aversion: float = 2.5, tau: float | None = None, n_obs: int = 40):
+        import numpy as np
+        cova = np.ascontiguousarray(cov, dtype=np.float64)
+        wm = np.ascontiguousarray(w_mkt, dtype=np.float64)
+        Pv = np.ascontiguousarray(P_views, dtype=np.float64)
+        Qv = np.ascontiguousarray(Q_views, dtype=np.float64)
+        om = np.ascontiguousarray(omega_diag, dtype=np.float64)
+        if tau is None:
+            tau = self.ctrl_fin_bl_tau(n_obs) if self._ctrl is not None else 0.025
+        na = len(wm)
+        nv = len(Qv)
+        pi = np.zeros(na, dtype=np.float64)
+        mu_bl = np.zeros(na, dtype=np.float64)
+        cov_bl = np.zeros((na, na), dtype=np.float64)
+        w_opt = np.zeros(na, dtype=np.float64)
+        rc = self._lib.aura_fin_black_litterman(
+            na, nv, cova.ctypes.data, wm.ctypes.data, float(risk_aversion), float(tau),
+            Pv.ctypes.data, Qv.ctypes.data, om.ctypes.data,
+            pi.ctypes.data, mu_bl.ctypes.data, cov_bl.ctypes.data, w_opt.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_fin_black_litterman failed with code {rc}")
+        return {"pi": pi, "mu_bl": mu_bl, "cov_bl": cov_bl, "weights": w_opt, "tau": tau}
+
+    def graph_mst_kruskal(self, n_nodes: int, edge_u, edge_v, edge_w):
+        import numpy as np
+        eu = np.ascontiguousarray(edge_u, dtype=np.int32)
+        ev = np.ascontiguousarray(edge_v, dtype=np.int32)
+        ew = np.ascontiguousarray(edge_w, dtype=np.float64)
+        mst_e = np.zeros(max(1, n_nodes), dtype=np.int32)
+        nm = ctypes.c_int(0)
+        tw = ctypes.c_double(0.0)
+        self._lib.aura_graph_mst_kruskal(int(n_nodes), len(eu), eu.ctypes.data, ev.ctypes.data, ew.ctypes.data, mst_e.ctypes.data, ctypes.byref(nm), ctypes.byref(tw))
+        return mst_e[:nm.value].copy(), tw.value
+
+    def zk_fri_fold_goldilocks(self, evals_pos, evals_neg, domain_x, alpha: int):
+        import numpy as np
+        ep = np.ascontiguousarray(evals_pos, dtype=np.uint64)
+        en = np.ascontiguousarray(evals_neg, dtype=np.uint64)
+        dx = np.ascontiguousarray(domain_x, dtype=np.uint64)
+        out = np.zeros(len(ep), dtype=np.uint64)
+        self._lib.aura_zk_fri_fold_goldilocks(len(ep), ep.ctypes.data, en.ctypes.data, dx.ctypes.data, ctypes.c_uint64(int(alpha)), out.ctypes.data)
+        return out
+
+    def crypto_chacha20_poly1305_seal(self, key: bytes, nonce: bytes, plaintext: bytes, aad: bytes = b""):
+        import numpy as np
+        if len(key) != 32 or len(nonce) != 12:
+            raise ValueError("key must be 32B and nonce must be 12B")
+        ct = np.zeros(len(plaintext), dtype=np.uint8)
+        tag = np.zeros(16, dtype=np.uint8)
+        rc = self._lib.aura_crypto_chacha20_poly1305_seal(
+            key, nonce, aad, len(aad), plaintext, len(plaintext),
+            ct.ctypes.data if len(plaintext) > 0 else None, tag.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_crypto_chacha20_poly1305_seal failed with code {rc}")
+        return bytes(ct), bytes(tag)
+
+    def crypto_chacha20_poly1305_open(self, key: bytes, nonce: bytes, ciphertext: bytes, tag: bytes, aad: bytes = b""):
+        import numpy as np
+        if len(key) != 32 or len(nonce) != 12 or len(tag) != 16:
+            raise ValueError("key must be 32B, nonce 12B, tag 16B")
+        pt = np.zeros(len(ciphertext), dtype=np.uint8)
+        rc = self._lib.aura_crypto_chacha20_poly1305_open(
+            key, nonce, aad, len(aad), ciphertext, len(ciphertext), tag,
+            pt.ctypes.data if len(ciphertext) > 0 else None,
+        )
+        if rc != 0:
+            raise ValueError("ChaCha20-Poly1305 authentication failed!")
+        return bytes(pt)
+
+    def vid_homography_ransac(self, src_xy, dst_xy, reproj_thresh: float = 2.0,
+                              max_iters: int | None = None, outlier_ratio: float = 0.35, seed: int = 42):
+        import numpy as np
+        sa = np.ascontiguousarray(src_xy, dtype=np.float64)
+        da = np.ascontiguousarray(dst_xy, dtype=np.float64)
+        if max_iters is None:
+            max_iters = self.ctrl_vid_ransac_iters(outlier_ratio, 4) if self._ctrl is not None else 250
+        H = np.zeros((3, 3), dtype=np.float64)
+        inl = np.zeros(len(sa), dtype=np.uint8)
+        ni = ctypes.c_int(0)
+        self._lib.aura_vid_homography_ransac(
+            len(sa), sa.ctypes.data, da.ctypes.data, float(reproj_thresh), int(max_iters), int(seed),
+            H.ctypes.data, inl.ctypes.data, ctypes.byref(ni),
+        )
+        return H, inl.astype(bool), ni.value
+
+    def phy5g_polar_encode(self, u_bits):
+        import numpy as np
+        ua = np.ascontiguousarray(u_bits, dtype=np.uint8)
+        cw = np.zeros_like(ua)
+        self._lib.aura_phy5g_polar_encode(len(ua), ua.ctypes.data, cw.ctypes.data)
+        return cw
+
+    def phy5g_polar_decode_sc(self, rx_llr, frozen_mask):
+        import numpy as np
+        llr = np.ascontiguousarray(rx_llr, dtype=np.float64)
+        fm = np.ascontiguousarray(frozen_mask, dtype=np.uint8)
+        u_hat = np.zeros(len(llr), dtype=np.uint8)
+        self._lib.aura_phy5g_polar_decode_sc(len(llr), llr.ctypes.data, fm.ctypes.data, u_hat.ctypes.data)
+        return u_hat
+
+    def phy5g_polar_plan_frozen_mask(self, N: int, snr_db: float = 4.0):
+        import numpy as np
+        K = self.ctrl_phy5g_polar_rate_k(N, snr_db) if self._ctrl is not None else N // 2
+        # Bhattacharyya / polarization weight approximation: rank bit channels by Hamming weight + bit-reversal weight
+        scores = []
+        nbits = int(N).bit_length() - 1
+        for i in range(N):
+            w = sum(((i >> b) & 1) * (2.0 ** (0.25 * b)) for b in range(nbits))
+            scores.append((w, i))
+        scores.sort(reverse=True)
+        info_set = {idx for _, idx in scores[:K]}
+        mask = np.array([0 if i in info_set else 1 for i in range(N)], dtype=np.uint8)
+        return mask, K
+
+    def rob_dwa_plan_2d(self, state, goal, obs_xy, robot_radius: float = 0.4,
+                        v_max: float = 2.0, w_max: float = 1.5, a_v_max: float = 1.5, a_w_max: float = 2.5,
+                        dt: float = 0.1, sim_time: float | None = None):
+        import numpy as np
+        st = np.ascontiguousarray(state, dtype=np.float64)
+        gl = np.ascontiguousarray(goal, dtype=np.float64)
+        ob = np.ascontiguousarray(obs_xy, dtype=np.float64) if len(obs_xy) > 0 else np.zeros((0, 2), dtype=np.float64)
+        if sim_time is None:
+            min_d = float(np.min(np.hypot(ob[:, 0] - st[0], ob[:, 1] - st[1]))) if len(ob) > 0 else 10.0
+            sim_time = self.ctrl_rob_dwa_sim_time(abs(float(st[3])), min_d) if self._ctrl is not None else 1.5
+        bv = ctypes.c_double(0.0)
+        bw = ctypes.c_double(0.0)
+        self._lib.aura_rob_dwa_plan_2d(
+            st.ctypes.data, gl.ctypes.data, len(ob), ob.ctypes.data if len(ob) > 0 else None,
+            float(robot_radius), float(v_max), float(w_max), float(a_v_max), float(a_w_max),
+            float(dt), float(sim_time), ctypes.byref(bv), ctypes.byref(bw),
+        )
+        return bv.value, bw.value

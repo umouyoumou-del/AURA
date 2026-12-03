@@ -54,3 +54,14 @@ make test-all    # Run all 13 quantitative verification suites (v0.4 -> v1.5 + i
 - **Networking / QoS**: `aura_net_token_bucket_police` (RFC 2698 Dual-Rate Three-Color Marker trTCM policer).
 - **Robotics**: `aura_rob_ukf_fuse_2d` (2D Unscented Kalman Filter nonlinear IMU+GPS fusion, `0.54 m` vs `2.75 m` noisy GPS).
 - **Unified `init.ae` Control Plane (`1.7.0-init.ae`)**: **50** exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`).
+
+### v1.8.0 Zenith (Top-K MoE SwiGLU, PagedAttention, K-Means++, Multigrid PDE, American CRR, Black-Litterman, Kruskal MST, STARK/FRI, ChaCha20-Poly1305, RANSAC Homography, 5G Polar, 2D DWA)
+- **LLM & MoE Inference**: `aura_llm_moe_topk_dispatch_f32` (DeepSeek/Mixtral-style Top-K Softmax Router + SwiGLU Expert MLP Dispatch & Weighted Combine, `4.17e-07` accuracy), `aura_llm_paged_attn_decode_f32` (vLLM-style non-contiguous block-table PagedAttention KV-cache decode with GQA, `5.22e-08` accuracy).
+- **Scientific ML & Fast PDE**: `aura_sci_kmeans_pp_f64` ($D^2$-seeded K-Means++ + OpenMP Lloyd refinement), `aura_pde_multigrid_poisson2d_f64` ($O(N)$ Geometric V-Cycle Multigrid 2D Poisson solver with Red-Black Gauss-Seidel, `2.76e-12` algebraic residual on `129×129` in `~5 ms`).
+- **Quantitative Finance**: `aura_fin_american_crr_greeks` (Cox-Ross-Rubinstein American option pricer with odd-even averaging + exact tree Delta/Gamma/Theta/Vega/Rho), `aura_fin_black_litterman` (Woodbury Bayesian Black-Litterman posterior returns, covariance & optimal allocation).
+- **Graph Analytics**: `aura_graph_mst_kruskal` (Disjoint-Set Union Minimum Spanning Tree).
+- **STARK/zkSNARK & AEAD Cryptography**: `aura_zk_fri_fold_goldilocks` (100% bit-exact Goldilocks STARK/FRI polynomial degree-halving fold), `aura_crypto_chacha20_poly1305_seal` / `open` (RFC 8439 IETF ChaCha20-Poly1305 AEAD, 100% bit-exact + constant-time tag authentication).
+- **3D/2D Vision Geometry**: `aura_vid_homography_ransac` (Hartley-normalized DLT + RANSAC 2D projective homography via native `aura_dsvd`, `0.0198 px` reprojection RMSE under 35% gross outliers).
+- **5G NR PHY**: `aura_phy5g_polar_encode` & `aura_phy5g_polar_decode_sc` (Arikan Polar encoder + LLR Successive Cancellation decoder).
+- **Robotics Local Planning**: `aura_rob_dwa_plan_2d` (Fox Dynamic Window Approach reactive planner with kinematic stopping-distance admissibility & forward-ray clearance).
+- **Unified `init.ae` Control Plane (`1.8.0-init.ae`)**: **56** exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`).

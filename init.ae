@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.7.0-init.ae"
+    return "1.8.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -649,3 +649,75 @@ def ctrl_zk_poseidon_rounds(security_bits: int) -> int:
     if security_bits >= 256:
         return 30
     return 22
+
+# ==============================================================================
+# v1.8.0 Zenith CPU Control Plane — MoE Capacity, Multigrid, BL, RANSAC, Polar, DWA
+# ==============================================================================
+
+def ctrl_llm_moe_capacity(n_tokens: int, top_k: int, n_experts: int, capacity_factor: float) -> int:
+    """Compute per-expert token buffer capacity for Top-K MoE dispatch."""
+    if n_experts <= 0:
+        return n_tokens
+    raw = (float(n_tokens * top_k) / float(n_experts)) * capacity_factor
+    cap = int(raw) + 1
+    if cap < 4:
+        return 4
+    return cap
+
+def ctrl_pde_mg_cycles(grid_n: int, tol: float) -> int:
+    """Select V-cycle count for 2D Geometric Multigrid Poisson solver."""
+    if tol <= 1e-10:
+        return 14
+    if tol <= 1e-7:
+        return 10
+    return 6
+
+def ctrl_fin_bl_tau(n_obs: int) -> float:
+    """Select Black-Litterman prior uncertainty scalar tau = 1 / n_obs."""
+    if n_obs <= 10:
+        return 0.10
+    t = 1.0 / float(n_obs)
+    if t < 0.01:
+        return 0.01
+    if t > 0.10:
+        return 0.10
+    return t
+
+def ctrl_vid_ransac_iters(outlier_ratio: float, min_samples: int) -> int:
+    """Compute 99%-confidence RANSAC iteration budget from outlier fraction."""
+    e = outlier_ratio
+    if e <= 0.01:
+        return 25
+    if e >= 0.85:
+        return 2000
+    inlier_p = 1.0 - e
+    all_in = 1.0
+    i = 0
+    while i < min_samples:
+        all_in = all_in * inlier_p
+        i = i + 1
+    if all_in <= 0.001:
+        return 2000
+    iters = int(4.60517 / all_in) + 1
+    if iters < 25:
+        return 25
+    if iters > 2000:
+        return 2000
+    return iters
+
+def ctrl_phy5g_polar_rate_k(n_code: int, snr_db: float) -> int:
+    """Select 5G Polar information bit count K from code length N and SNR."""
+    if snr_db < 0.0:
+        return int(n_code / 4)
+    if snr_db < 6.0:
+        return int(n_code / 2)
+    return int((n_code * 3) / 4)
+
+def ctrl_rob_dwa_sim_time(cur_speed: float, min_obs_dist: float) -> float:
+    """Select adaptive DWA trajectory roll-out horizon."""
+    t = 1.2 + 0.3 * cur_speed
+    if min_obs_dist < 1.5:
+        t = 1.0
+    if t > 3.0:
+        t = 3.0
+    return t

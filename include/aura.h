@@ -1461,6 +1461,132 @@ AURA_API int aura_rob_ukf_fuse_2d(
     double kappa,
     double* out_states);
 
+
+/* ---------------- v1.8.0 Zenith Cross-Domain Kernels ---------------- */
+AURA_API int aura_llm_moe_topk_dispatch_f32(
+    int n_tokens, int d_model, int d_inter, int n_experts, int top_k,
+    const float* x,
+    const float* router_w,
+    const float* w_gate,
+    const float* w_up,
+    const float* w_down,
+    float* out_y,
+    int32_t* out_expert_counts);
+
+AURA_API int aura_llm_paged_attn_decode_f32(
+    int batch_size, int n_heads, int n_kv_heads, int head_dim,
+    int block_size, int max_blocks_per_seq,
+    const float* q,
+    const float* k_cache,
+    const float* v_cache,
+    const int32_t* block_tables,
+    const int32_t* context_lens,
+    float scale,
+    float* out_o);
+
+AURA_API int aura_sci_kmeans_pp_f64(
+    int n_samples, int dim, int k, int max_iter, uint64_t seed,
+    const double* data,
+    double* out_centroids,
+    int32_t* out_labels,
+    double* out_inertia);
+
+AURA_API int aura_pde_multigrid_poisson2d_f64(
+    int n,
+    double domain_len,
+    const double* rhs,
+    int n_vcycles,
+    int pre_sweeps,
+    int post_sweeps,
+    double* out_u,
+    double* out_res_norm);
+
+AURA_API int aura_fin_american_crr_greeks(
+    double S0, double K, double r, double q, double sigma, double T,
+    int is_call, int n_steps,
+    aura_fin_greeks_t* out);
+
+AURA_API int aura_fin_black_litterman(
+    int n_assets, int n_views,
+    const double* cov,
+    const double* w_mkt,
+    double risk_aversion,
+    double tau,
+    const double* P_views,
+    const double* Q_views,
+    const double* omega_diag,
+    double* out_pi,
+    double* out_mu_bl,
+    double* out_cov_bl,
+    double* out_weights);
+
+AURA_API int aura_graph_mst_kruskal(
+    int n_nodes, int n_edges,
+    const int32_t* edge_u,
+    const int32_t* edge_v,
+    const double* edge_w,
+    int32_t* out_mst_edges,
+    int* out_n_mst,
+    double* out_total_weight);
+
+AURA_API int aura_zk_fri_fold_goldilocks(
+    int half_n,
+    const uint64_t* evals_pos,
+    const uint64_t* evals_neg,
+    const uint64_t* domain_x,
+    uint64_t alpha,
+    uint64_t* out_folded);
+
+AURA_API int aura_crypto_chacha20_poly1305_seal(
+    const uint8_t key[32],
+    const uint8_t nonce[12],
+    const uint8_t* aad, int aad_len,
+    const uint8_t* plaintext, int pt_len,
+    uint8_t* out_ciphertext,
+    uint8_t out_tag[16]);
+
+AURA_API int aura_crypto_chacha20_poly1305_open(
+    const uint8_t key[32],
+    const uint8_t nonce[12],
+    const uint8_t* aad, int aad_len,
+    const uint8_t* ciphertext, int ct_len,
+    const uint8_t tag[16],
+    uint8_t* out_plaintext);
+
+AURA_API int aura_vid_homography_ransac(
+    int n_pts,
+    const double* src_xy,
+    const double* dst_xy,
+    double reproj_thresh,
+    int max_iters,
+    uint64_t seed,
+    double out_H[9],
+    uint8_t* out_inliers,
+    int* out_n_inliers);
+
+AURA_API int aura_phy5g_polar_encode(
+    int N,
+    const uint8_t* u_bits,
+    uint8_t* out_codeword);
+
+AURA_API int aura_phy5g_polar_decode_sc(
+    int N,
+    const double* rx_llr,
+    const uint8_t* frozen_mask,
+    uint8_t* out_u_bits);
+
+AURA_API int aura_rob_dwa_plan_2d(
+    const double state[5],
+    const double goal[2],
+    int n_obs,
+    const double* obs_xy,
+    double robot_radius,
+    double v_max, double w_max,
+    double a_v_max, double a_w_max,
+    double dt, double sim_time,
+    double* out_best_v,
+    double* out_best_w);
+
 #ifdef __cplusplus
 }
 #endif

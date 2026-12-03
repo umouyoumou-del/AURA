@@ -397,3 +397,33 @@ func aura_ctrl_rob_ukf_kappa(state_dim C.int) C.double {
 func aura_ctrl_zk_poseidon_rounds(security_bits C.int) C.int {
 	return C.int(ctrl_zk_poseidon_rounds(int(security_bits)))
 }
+
+//export aura_ctrl_llm_moe_capacity
+func aura_ctrl_llm_moe_capacity(n_tokens C.int, top_k C.int, n_experts C.int, capacity_factor C.double) C.int {
+	return C.int(ctrl_llm_moe_capacity(int(n_tokens), int(top_k), int(n_experts), float64(capacity_factor)))
+}
+
+//export aura_ctrl_pde_mg_cycles
+func aura_ctrl_pde_mg_cycles(grid_n C.int, tol C.double) C.int {
+	return C.int(ctrl_pde_mg_cycles(int(grid_n), float64(tol)))
+}
+
+//export aura_ctrl_fin_bl_tau
+func aura_ctrl_fin_bl_tau(n_obs C.int) C.double {
+	return C.double(ctrl_fin_bl_tau(int(n_obs)))
+}
+
+//export aura_ctrl_vid_ransac_iters
+func aura_ctrl_vid_ransac_iters(outlier_ratio C.double, min_samples C.int) C.int {
+	return C.int(ctrl_vid_ransac_iters(float64(outlier_ratio), int(min_samples)))
+}
+
+//export aura_ctrl_phy5g_polar_rate_k
+func aura_ctrl_phy5g_polar_rate_k(n_code C.int, snr_db C.double) C.int {
+	return C.int(ctrl_phy5g_polar_rate_k(int(n_code), float64(snr_db)))
+}
+
+//export aura_ctrl_rob_dwa_sim_time
+func aura_ctrl_rob_dwa_sim_time(cur_speed C.double, min_obs_dist C.double) C.double {
+	return C.double(ctrl_rob_dwa_sim_time(float64(cur_speed), float64(min_obs_dist)))
+}
