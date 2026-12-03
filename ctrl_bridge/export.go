@@ -20,6 +20,8 @@ func aura_ctrl_version() *C.char {
 	return cachedVersion
 }
 
+// ---- v0.3 LLM / DeepInfer-ECS Control Plane ----
+
 //export aura_ctrl_ngram_propose
 func aura_ctrl_ngram_propose(
 	historyPtr *C.int32_t,
@@ -138,4 +140,62 @@ func aura_ctrl_swa_replay_window(
 		int(keepTokens),
 		compact != 0,
 	))
+}
+
+// ---- v0.4–v0.6 Scientific, MD, CFD, FEA, Seismic FWI Control Plane ----
+
+//export aura_ctrl_krylov_should_stop
+func aura_ctrl_krylov_should_stop(relRes C.double, tol C.double, iterIdx C.int, maxIter C.int) C.int {
+	if ctrl_krylov_should_stop(float64(relRes), float64(tol), int(iterIdx), int(maxIter)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_md_pme_grid
+func aura_ctrl_md_pme_grid(boxLen C.double, targetSpacing C.double) C.int {
+	return C.int(ctrl_md_pme_grid(float64(boxLen), float64(targetSpacing)))
+}
+
+//export aura_ctrl_cfd_cfl_dt
+func aura_ctrl_cfd_cfl_dt(dx C.double, dy C.double, maxU C.double, maxV C.double, maxC C.double, cfl C.double) C.double {
+	return C.double(ctrl_cfd_cfl_dt(float64(dx), float64(dy), float64(maxU), float64(maxV), float64(maxC), float64(cfl)))
+}
+
+//export aura_ctrl_fea_nr_converged
+func aura_ctrl_fea_nr_converged(resNorm C.double, forceNorm C.double, tol C.double, iterIdx C.int, maxIter C.int) C.int {
+	if ctrl_fea_nr_converged(float64(resNorm), float64(forceNorm), float64(tol), int(iterIdx), int(maxIter)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_fwi_step_size
+func aura_ctrl_fwi_step_size(gradInf C.double, maxDv C.double, backtrackLevel C.int) C.double {
+	return C.double(ctrl_fwi_step_size(float64(gradInf), float64(maxDv), int(backtrackLevel)))
+}
+
+// ---- v0.7 Genomics & CT/MRI Reconstruction Control Plane ----
+
+//export aura_ctrl_bio_mapq
+func aura_ctrl_bio_mapq(bestScore C.int, secondScore C.int, matchScore C.int) C.int {
+	return C.int(ctrl_bio_mapq(int(bestScore), int(secondScore), int(matchScore)))
+}
+
+//export aura_ctrl_bio_pass_qc
+func aura_ctrl_bio_pass_qc(score C.int, mapq C.int, minScore C.int, minMapq C.int) C.int {
+	if ctrl_bio_pass_qc(int(score), int(mapq), int(minScore), int(minMapq)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_ct_plan_mode
+func aura_ctrl_ct_plan_mode(nAngles C.int, imgSize C.int) C.int {
+	return C.int(ctrl_ct_plan_mode(int(nAngles), int(imgSize)))
+}
+
+//export aura_ctrl_mri_fista_next_t
+func aura_ctrl_mri_fista_next_t(tCurr C.double) C.double {
+	return C.double(ctrl_mri_fista_next_t(float64(tCurr)))
 }

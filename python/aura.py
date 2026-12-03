@@ -430,6 +430,36 @@ class Aura:
         ]
         self._lib.aura_mri_sense_cg_2d.restype = ctypes.c_int
 
+
+        # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
+        self._ctrl = None
+        ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
+        if Path(ctrl_path).exists():
+            try:
+                self._ctrl = ctypes.CDLL(ctrl_path)
+                self._ctrl.aura_ctrl_version.argtypes = []
+                self._ctrl.aura_ctrl_version.restype = ctypes.c_char_p
+                self._ctrl.aura_ctrl_krylov_should_stop.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_krylov_should_stop.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_md_pme_grid.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_md_pme_grid.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_cfd_cfl_dt.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_cfd_cfl_dt.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_fea_nr_converged.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_fea_nr_converged.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_fwi_step_size.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int]
+                self._ctrl.aura_ctrl_fwi_step_size.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_bio_mapq.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_bio_mapq.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_bio_pass_qc.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_bio_pass_qc.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_ct_plan_mode.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_ct_plan_mode.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_mri_fista_next_t.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_mri_fista_next_t.restype = ctypes.c_double
+            except OSError:
+                self._ctrl = None
+
     def info(self) -> dict[str, Any]:
         st = AuraInfo()
         self._lib.aura_info(ctypes.byref(st))
@@ -1170,3 +1200,48 @@ class Aura:
             ore.ctypes.data, oim.ctypes.data, ctypes.byref(iters),
         )
         return ore + 1j * oim, iters.value
+
+
+    # -------- init.ae Compiled Control Plane (libaura_ctrl.so) Wrappers --------
+
+    def ctrl_available(self) -> bool:
+        return self._ctrl is not None
+
+    def ctrl_version(self) -> str:
+        if self._ctrl is None:
+            return "unavailable"
+        return self._ctrl.aura_ctrl_version().decode("utf-8")
+
+    def ctrl_krylov_should_stop(self, rel_res: float, tol: float, it: int, max_iter: int) -> bool:
+        return bool(self._ctrl.aura_ctrl_krylov_should_stop(float(rel_res), float(tol), int(it), int(max_iter)))
+
+    def ctrl_md_pme_grid(self, box_len: float, target_spacing: float = 0.125) -> int:
+        return int(self._ctrl.aura_ctrl_md_pme_grid(float(box_len), float(target_spacing)))
+
+    def ctrl_cfd_cfl_dt(self, dx: float, dy: float, max_u: float, max_v: float, max_c: float, cfl: float = 0.45) -> float:
+        return float(self._ctrl.aura_ctrl_cfd_cfl_dt(float(dx), float(dy), float(max_u), float(max_v), float(max_c), float(cfl)))
+
+    def ctrl_fea_nr_converged(self, res_norm: float, force_norm: float, tol: float, it: int, max_iter: int) -> bool:
+        return bool(self._ctrl.aura_ctrl_fea_nr_converged(float(res_norm), float(force_norm), float(tol), int(it), int(max_iter)))
+
+    def ctrl_fwi_step_size(self, grad_inf: float, max_dv: float, backtrack_level: int = 0) -> float:
+        return float(self._ctrl.aura_ctrl_fwi_step_size(float(grad_inf), float(max_dv), int(backtrack_level)))
+
+    def ctrl_bio_mapq(self, best_score: int, second_score: int, match_score: int = 2) -> int:
+        return int(self._ctrl.aura_ctrl_bio_mapq(int(best_score), int(second_score), int(match_score)))
+
+    def ctrl_bio_pass_qc(self, score: int, mapq: int, min_score: int = 30, min_mapq: int = 20) -> bool:
+        return bool(self._ctrl.aura_ctrl_bio_pass_qc(int(score), int(mapq), int(min_score), int(min_mapq)))
+
+    def ctrl_ct_plan_mode(self, n_angles: int, img_size: int) -> int:
+        return int(self._ctrl.aura_ctrl_ct_plan_mode(int(n_angles), int(img_size)))
+
+    def ctrl_mri_fista_next_t(self, t_curr: float) -> float:
+        return float(self._ctrl.aura_ctrl_mri_fista_next_t(float(t_curr)))
+
+    def ct_reconstruct_auto(self, sino, angles_rad, n: int):
+        """Uses init.ae control plane to select FBP (full-view) or SART+TV (sparse-view)."""
+        mode = self.ctrl_ct_plan_mode(len(angles_rad), n) if self._ctrl is not None else (1 if len(angles_rad) * 4 < n * 3 else 0)
+        if mode == 0:
+            return self.ct_fbp_2d(sino, angles_rad, n=n, filter_type=0), "fbp"
+        return self.ct_sart_2d(sino, angles_rad, n=n, n_iters=15, relax=0.5, tv_lambda=0.005, non_negative=True), "sart_tv"

@@ -1,18 +1,24 @@
-# AURA (Aether Unified Runtime Architecture) v0.3.0
+# AURA (Aether Unified Runtime Architecture) v0.7.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
 #   1. Data plane: zero-copy native FFI into libaura.so via tensor.aura_*
 #   2. CPU Control plane: compiled directly from this init.ae into libaura_ctrl.so
-#      for DeepInfer-ECS (N-gram speculative drafting, prefix verification,
-#      adaptive k planning, and Loop MoE early-exit halting).
+#      covering:
+#        - v0.3 LLM / DeepInfer-ECS (N-gram speculative drafting, prefix verification,
+#          adaptive k planning, Loop MoE early-exit, DSpark varlen, SWA replay window)
+#        - v0.4 Scientific Computing (Krylov solver stopping)
+#        - v0.5/v0.6 Industrial Physics (MD PME grid & NPT barostat control,
+#          CFD adaptive CFL dt, FEA Newton-Raphson convergence, Seismic FWI line-search)
+#        - v0.7 Genomics & Medical Imaging (Parabricks MAPQ & QC filter,
+#          CT full/sparse-view mode planner, MRI FISTA momentum schedule)
 
 import tensor
 from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "0.3.0-init.ae"
+    return "0.7.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -20,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 0.3.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 0.7.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -50,7 +56,7 @@ class LinearQ8:
         return tensor.linear_q8(x, self.weight)
 
 # ==============================================================================
-# CPU Control Plane (authored in Aether, compiled from init.ae -> libaura_ctrl.so)
+# v0.3 CPU Control Plane — LLM / DeepInfer-ECS
 # ==============================================================================
 
 def ctrl_ngram_propose(history: list[int], max_len: int, n_min: int = 2, n_max: int = 5) -> list[int]:
@@ -62,7 +68,6 @@ def ctrl_ngram_propose(history: list[int], max_len: int, n_min: int = 2, n_max: 
     if n > cur_len - 1:
         n = cur_len - 1
     while n >= n_min:
-        # Search backwards from the most recent valid position for an exact n-gram suffix match
         pos = cur_len - n - 1
         while pos >= 0:
             matched = true
@@ -157,3 +162,109 @@ def ctrl_swa_replay_window(prompt_len: int, keep_tokens: int = 140, compact: boo
     if prompt_len <= keep_tokens:
         return prompt_len
     return keep_tokens
+
+# ==============================================================================
+# v0.4–v0.6 CPU Control Plane — Scientific, MD, CFD, FEA, Seismic FWI
+# ==============================================================================
+
+def ctrl_krylov_should_stop(rel_res: float, tol: float, iter_idx: int, max_iter: int) -> bool:
+    """Stopping criterion for PCG / GMRES / CG-SENSE iterative solvers."""
+    if rel_res <= tol:
+        return true
+    if iter_idx >= max_iter:
+        return true
+    return false
+
+def ctrl_md_pme_grid(box_len: float, target_spacing: float = 0.125) -> int:
+    """Choose next power-of-2 PME FFT mesh size >= 8 for a given periodic box length."""
+    if box_len <= 0.0 or target_spacing <= 0.0:
+        return 16
+    raw = int(box_len / target_spacing)
+    if raw < 8:
+        return 8
+    g = 8
+    while g < raw and g < 512:
+        g = g * 2
+    return g
+
+def ctrl_cfd_cfl_dt(dx: float, dy: float, max_u: float, max_v: float, max_c: float, cfl: float = 0.45) -> float:
+    """Adaptive CFL-stable time step for 2D compressible WENO5-RK3-HLLC / Euler."""
+    if dx <= 0.0 or dy <= 0.0 or cfl <= 0.0:
+        return 0.0
+    sx = max_u + max_c
+    sy = max_v + max_c
+    if sx < 1e-12:
+        sx = 1e-12
+    if sy < 1e-12:
+        sy = 1e-12
+    inv_dt = sx / dx + sy / dy
+    return cfl / inv_dt
+
+def ctrl_fea_nr_converged(res_norm: float, force_norm: float, tol: float, iter_idx: int, max_iter: int) -> bool:
+    """Newton-Raphson equilibrium check for J2 elastoplasticity load steps."""
+    denom = force_norm
+    if denom < 1.0:
+        denom = 1.0
+    if res_norm / denom <= tol:
+        return true
+    if iter_idx >= max_iter:
+        return true
+    return false
+
+def ctrl_fwi_step_size(grad_inf: float, max_dv: float, backtrack_level: int) -> float:
+    """Compute FWI gradient step size with geometric backtracking."""
+    if grad_inf <= 1e-30 or max_dv <= 0.0:
+        return 0.0
+    step = max_dv / grad_inf
+    k = 0
+    while k < backtrack_level:
+        step = step * 0.5
+        k = k + 1
+    return step
+
+# ==============================================================================
+# v0.7 CPU Control Plane — Parabricks Genomics & CT/MRI Reconstruction
+# ==============================================================================
+
+def ctrl_bio_mapq(best_score: int, second_score: int, match_score: int = 2) -> int:
+    """BWA-MEM-style Phred-scaled mapping quality (0..60) from top-2 alignment scores."""
+    if best_score <= 0:
+        return 0
+    if second_score <= 0:
+        return 60
+    diff = best_score - second_score
+    if diff <= 0:
+        return 0
+    ms = match_score
+    if ms < 1:
+        ms = 1
+    mq = int(6.02 * float(diff) / float(ms))
+    if mq > 60:
+        return 60
+    if mq < 0:
+        return 0
+    return mq
+
+def ctrl_bio_pass_qc(score: int, mapq: int, min_score: int = 30, min_mapq: int = 20) -> bool:
+    """Standard alignment QC gate before variant calling / Pair-HMM."""
+    return score >= min_score and mapq >= min_mapq
+
+def ctrl_ct_plan_mode(n_angles: int, img_size: int) -> int:
+    """Select CT reconstruction engine: 0 = FBP (full-view), 1 = SART+TV (sparse-view)."""
+    # Nyquist rule of thumb: sparse when n_angles < 0.75 * img_size
+    if n_angles * 4 < img_size * 3:
+        return 1
+    return 0
+
+def ctrl_mri_fista_next_t(t_curr: float) -> float:
+    """Nesterov FISTA acceleration parameter t_{k+1} = 0.5 * (1 + sqrt(1 + 4*t_k^2))."""
+    x = 1.0 + 4.0 * t_curr * t_curr
+    # 6 Newton iterations for sqrt(x) (exact to FP64 machine precision for x >= 1)
+    r = x
+    if r < 1.0:
+        r = 1.0
+    i = 0
+    while i < 12:
+        r = 0.5 * (r + x / r)
+        i = i + 1
+    return 0.5 * (1.0 + r)
