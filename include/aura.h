@@ -1367,6 +1367,100 @@ AURA_API int aura_rob_mpc_2d_track(
     double* out_v,
     double* out_w);
 
+
+/* ---------------- v1.7.0 Apex Cross-Domain Kernels ---------------- */
+AURA_API int aura_llm_flash_attn_f32(
+    int B, int H, int H_kv, int Sq, int Skv, int D,
+    const float* Q, const float* K, const float* V,
+    int is_causal,
+    float scale,
+    int tile_size,
+    float* O);
+
+AURA_API int aura_llm_rope_apply_f32(
+    int B, int S, int H, int D,
+    int pos_offset,
+    float theta_base,
+    float pos_scale,
+    float* X);
+
+AURA_API int aura_sci_pca_svd_f64(
+    int n_samples, int n_features, int n_components,
+    const double* X,
+    double* out_mean,
+    double* out_components,
+    double* out_explained_var_ratio,
+    double* out_projected);
+
+AURA_API int aura_fin_sabr_vol_batch(
+    int n,
+    const double* F,
+    const double* K,
+    const double* T,
+    double alpha, double beta, double rho, double nu,
+    double atm_eps,
+    double* out_vol);
+
+AURA_API int aura_fin_bond_ytm_batch(
+    int n,
+    const double* face,
+    const double* coupon_rate,
+    const int32_t* freq,
+    const int32_t* n_periods,
+    const double* mkt_price,
+    double* out_ytm,
+    double* out_mod_dur,
+    double* out_convexity);
+
+AURA_API int aura_graph_betweenness_brandes(
+    int n_nodes,
+    const int32_t* indptr,
+    const int32_t* indices,
+    int normalized,
+    int directed,
+    double* out_bc);
+
+AURA_API int aura_zk_poseidon_hash_goldilocks(
+    int n_pairs,
+    const uint64_t* left_in,
+    const uint64_t* right_in,
+    int partial_rounds,
+    uint64_t* out_hashes);
+
+AURA_API int aura_crypto_hmac_sha256_batch(
+    int n_msgs,
+    const uint8_t* key, int key_len,
+    const uint8_t* const* msgs,
+    const int32_t* msg_lens,
+    uint8_t* out_macs);
+
+AURA_API int aura_vid_canny_edges_2d(
+    int w, int h,
+    const float* img_gray,
+    float low_thresh,
+    float high_thresh,
+    uint8_t* out_edges);
+
+AURA_API int aura_net_token_bucket_police(
+    int n_pkts,
+    const double* timestamps_sec,
+    const int32_t* pkt_bytes,
+    double cir_bps, double cbs_bytes,
+    double pir_bps, double pbs_bytes,
+    uint8_t* out_colors);
+
+AURA_API int aura_rob_ukf_fuse_2d(
+    int n_steps,
+    double dt,
+    const double init_state[4],
+    const double* imu_accel,
+    const double* imu_yawrate,
+    const double* gps_xy,
+    const uint8_t* gps_valid,
+    double q_accel, double q_yawrate, double r_gps,
+    double kappa,
+    double* out_states);
+
 #ifdef __cplusplus
 }
 #endif

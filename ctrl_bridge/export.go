@@ -367,3 +367,33 @@ func aura_ctrl_phy5g_pilot_spacing(delay_spread_ns C.double, subc_spacing_khz C.
 func aura_ctrl_rob_mpc_horizon(speed C.double, dt C.double, lookahead_m C.double) C.int {
 	return C.int(ctrl_rob_mpc_horizon(float64(speed), float64(dt), float64(lookahead_m)))
 }
+
+//export aura_ctrl_llm_flash_tile_size
+func aura_ctrl_llm_flash_tile_size(seq_len C.int, head_dim C.int) C.int {
+	return C.int(ctrl_llm_flash_tile_size(int(seq_len), int(head_dim)))
+}
+
+//export aura_ctrl_fin_sabr_atm_eps
+func aura_ctrl_fin_sabr_atm_eps(forward C.double) C.double {
+	return C.double(ctrl_fin_sabr_atm_eps(float64(forward)))
+}
+
+//export aura_ctrl_vid_canny_thresholds
+func aura_ctrl_vid_canny_thresholds(grad_mean C.double, grad_std C.double) C.double {
+	return C.double(ctrl_vid_canny_thresholds(float64(grad_mean), float64(grad_std)))
+}
+
+//export aura_ctrl_net_qos_color
+func aura_ctrl_net_qos_color(tokens_c C.double, tokens_p C.double, pkt_bytes C.int) C.int {
+	return C.int(ctrl_net_qos_color(float64(tokens_c), float64(tokens_p), int(pkt_bytes)))
+}
+
+//export aura_ctrl_rob_ukf_kappa
+func aura_ctrl_rob_ukf_kappa(state_dim C.int) C.double {
+	return C.double(ctrl_rob_ukf_kappa(int(state_dim)))
+}
+
+//export aura_ctrl_zk_poseidon_rounds
+func aura_ctrl_zk_poseidon_rounds(security_bits C.int) C.int {
+	return C.int(ctrl_zk_poseidon_rounds(int(security_bits)))
+}

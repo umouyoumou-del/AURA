@@ -853,6 +853,62 @@ class Aura:
         ]
         self._lib.aura_rob_mpc_2d_track.restype = ctypes.c_int
 
+        # v1.7.0 Apex
+        self._lib.aura_llm_flash_attn_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_llm_flash_attn_f32.restype = ctypes.c_int
+        self._lib.aura_llm_rope_apply_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_llm_rope_apply_f32.restype = ctypes.c_int
+        self._lib.aura_sci_pca_svd_f64.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_sci_pca_svd_f64.restype = ctypes.c_int
+        self._lib.aura_fin_sabr_vol_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_sabr_vol_batch.restype = ctypes.c_int
+        self._lib.aura_fin_bond_ytm_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_bond_ytm_batch.restype = ctypes.c_int
+        self._lib.aura_graph_betweenness_brandes.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_betweenness_brandes.restype = ctypes.c_int
+        self._lib.aura_zk_poseidon_hash_goldilocks.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_poseidon_hash_goldilocks.restype = ctypes.c_int
+        self._lib.aura_crypto_hmac_sha256_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_hmac_sha256_batch.restype = ctypes.c_int
+        self._lib.aura_vid_canny_edges_2d.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_float, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_canny_edges_2d.restype = ctypes.c_int
+        self._lib.aura_net_token_bucket_police.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_void_p,
+        ]
+        self._lib.aura_net_token_bucket_police.restype = ctypes.c_int
+        self._lib.aura_rob_ukf_fuse_2d.argtypes = [
+            ctypes.c_int, ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_ukf_fuse_2d.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -935,6 +991,18 @@ class Aura:
                 self._ctrl.aura_ctrl_phy5g_pilot_spacing.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_rob_mpc_horizon.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
                 self._ctrl.aura_ctrl_rob_mpc_horizon.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_llm_flash_tile_size.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_llm_flash_tile_size.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_fin_sabr_atm_eps.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_fin_sabr_atm_eps.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_vid_canny_thresholds.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_vid_canny_thresholds.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_net_qos_color.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int]
+                self._ctrl.aura_ctrl_net_qos_color.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_ukf_kappa.argtypes = [ctypes.c_int]
+                self._ctrl.aura_ctrl_rob_ukf_kappa.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_zk_poseidon_rounds.argtypes = [ctypes.c_int]
+                self._ctrl.aura_ctrl_zk_poseidon_rounds.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -2766,3 +2834,166 @@ class Aura:
             ov.ctypes.data, ow.ctypes.data,
         )
         return ov, ow
+
+
+    # -------- v1.7.0 Apex Cross-Domain Wrappers (init.ae Auto-Orchestrated) --------
+
+    def ctrl_llm_flash_tile_size(self, seq_len: int, head_dim: int) -> int:
+        return self._record_ctrl("llm_flash_tile_size", int(self._ctrl.aura_ctrl_llm_flash_tile_size(int(seq_len), int(head_dim))), seq_len=seq_len, head_dim=head_dim)
+
+    def ctrl_fin_sabr_atm_eps(self, forward: float) -> float:
+        return self._record_ctrl("fin_sabr_atm_eps", float(self._ctrl.aura_ctrl_fin_sabr_atm_eps(float(forward))), forward=forward)
+
+    def ctrl_vid_canny_thresholds(self, grad_mean: float, grad_std: float) -> float:
+        return self._record_ctrl("vid_canny_thresholds", float(self._ctrl.aura_ctrl_vid_canny_thresholds(float(grad_mean), float(grad_std))), grad_mean=grad_mean, grad_std=grad_std)
+
+    def ctrl_net_qos_color(self, tokens_c: float, tokens_p: float, pkt_bytes: int) -> int:
+        return self._record_ctrl("net_qos_color", int(self._ctrl.aura_ctrl_net_qos_color(float(tokens_c), float(tokens_p), int(pkt_bytes))), pkt_bytes=pkt_bytes)
+
+    def ctrl_rob_ukf_kappa(self, state_dim: int = 4) -> float:
+        return self._record_ctrl("rob_ukf_kappa", float(self._ctrl.aura_ctrl_rob_ukf_kappa(int(state_dim))), state_dim=state_dim)
+
+    def ctrl_zk_poseidon_rounds(self, security_bits: int = 128) -> int:
+        return self._record_ctrl("zk_poseidon_rounds", int(self._ctrl.aura_ctrl_zk_poseidon_rounds(int(security_bits))), security_bits=security_bits)
+
+    def llm_flash_attn(self, Q, K, V, is_causal: bool = True, scale: float = 0.0, tile_size: int | None = None):
+        import numpy as np
+        Qa = np.ascontiguousarray(Q, dtype=np.float32)
+        Ka = np.ascontiguousarray(K, dtype=np.float32)
+        Va = np.ascontiguousarray(V, dtype=np.float32)
+        B, H, Sq, D = Qa.shape
+        _, H_kv, Skv, _ = Ka.shape
+        if tile_size is None:
+            tile_size = self.ctrl_llm_flash_tile_size(max(Sq, Skv), D) if self._ctrl is not None else 32
+        out = np.zeros_like(Qa)
+        rc = self._lib.aura_llm_flash_attn_f32(
+            B, H, H_kv, Sq, Skv, D, Qa.ctypes.data, Ka.ctypes.data, Va.ctypes.data,
+            1 if is_causal else 0, float(scale), int(tile_size), out.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_llm_flash_attn_f32 failed with code {rc}")
+        return out
+
+    def llm_rope_apply(self, X, pos_offset: int = 0, theta_base: float = 10000.0, pos_scale: float = 1.0):
+        import numpy as np
+        Xa = np.ascontiguousarray(X, dtype=np.float32).copy()
+        B, S, H, D = Xa.shape
+        self._lib.aura_llm_rope_apply_f32(B, S, H, D, int(pos_offset), float(theta_base), float(pos_scale), Xa.ctypes.data)
+        return Xa
+
+    def sci_pca_svd(self, X, n_components: int):
+        import numpy as np
+        Xa = np.ascontiguousarray(X, dtype=np.float64)
+        n, d = Xa.shape
+        k = min(int(n_components), n, d)
+        mean = np.zeros(d, dtype=np.float64)
+        comps = np.zeros((k, d), dtype=np.float64)
+        evr = np.zeros(k, dtype=np.float64)
+        proj = np.zeros((n, k), dtype=np.float64)
+        rc = self._lib.aura_sci_pca_svd_f64(n, d, k, Xa.ctypes.data, mean.ctypes.data, comps.ctypes.data, evr.ctypes.data, proj.ctypes.data)
+        if rc != 0:
+            raise RuntimeError(f"aura_sci_pca_svd_f64 failed with code {rc}")
+        return mean, comps, evr, proj
+
+    def fin_sabr_vol_batch(self, F, K, T, alpha: float, beta: float, rho: float, nu: float, atm_eps: float | None = None):
+        import numpy as np
+        Fa = np.ascontiguousarray(F, dtype=np.float64)
+        Ka = np.ascontiguousarray(K, dtype=np.float64)
+        Ta = np.ascontiguousarray(T, dtype=np.float64)
+        if atm_eps is None:
+            atm_eps = self.ctrl_fin_sabr_atm_eps(float(Fa[0]) if len(Fa) > 0 else 1.0) if self._ctrl is not None else 1e-7
+        out = np.zeros(len(Fa), dtype=np.float64)
+        self._lib.aura_fin_sabr_vol_batch(
+            len(Fa), Fa.ctypes.data, Ka.ctypes.data, Ta.ctypes.data,
+            float(alpha), float(beta), float(rho), float(nu), float(atm_eps), out.ctypes.data,
+        )
+        return out
+
+    def fin_bond_ytm_batch(self, face, coupon_rate, freq, n_periods, mkt_price):
+        import numpy as np
+        fa = np.ascontiguousarray(face, dtype=np.float64)
+        cr = np.ascontiguousarray(coupon_rate, dtype=np.float64)
+        fr = np.ascontiguousarray(freq, dtype=np.int32)
+        np_ = np.ascontiguousarray(n_periods, dtype=np.int32)
+        mp = np.ascontiguousarray(mkt_price, dtype=np.float64)
+        n = len(fa)
+        ytm = np.zeros(n, dtype=np.float64)
+        mdur = np.zeros(n, dtype=np.float64)
+        conv = np.zeros(n, dtype=np.float64)
+        self._lib.aura_fin_bond_ytm_batch(n, fa.ctypes.data, cr.ctypes.data, fr.ctypes.data, np_.ctypes.data, mp.ctypes.data, ytm.ctypes.data, mdur.ctypes.data, conv.ctypes.data)
+        return ytm, mdur, conv
+
+    def graph_betweenness_brandes(self, n_nodes: int, indptr, indices, normalized: bool = True, directed: bool = False):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        bc = np.zeros(n_nodes, dtype=np.float64)
+        self._lib.aura_graph_betweenness_brandes(int(n_nodes), ip.ctypes.data, ix.ctypes.data, 1 if normalized else 0, 1 if directed else 0, bc.ctypes.data)
+        return bc
+
+    def zk_poseidon_hash_goldilocks(self, left_in, right_in, partial_rounds: int | None = None, security_bits: int = 128):
+        import numpy as np
+        la = np.ascontiguousarray(left_in, dtype=np.uint64)
+        ra = np.ascontiguousarray(right_in, dtype=np.uint64)
+        if partial_rounds is None:
+            partial_rounds = self.ctrl_zk_poseidon_rounds(security_bits) if self._ctrl is not None else 22
+        out = np.zeros((len(la), 4), dtype=np.uint64)
+        self._lib.aura_zk_poseidon_hash_goldilocks(len(la), la.ctypes.data, ra.ctypes.data, int(partial_rounds), out.ctypes.data)
+        return out
+
+    def crypto_hmac_sha256_batch(self, key, msgs):
+        import numpy as np
+        kb = key.encode("utf-8") if isinstance(key, str) else bytes(key)
+        n = len(msgs)
+        b_list = [m.encode("utf-8") if isinstance(m, str) else bytes(m) for m in msgs]
+        ptrs = (ctypes.c_char_p * n)(*b_list)
+        lens = np.array([len(b) for b in b_list], dtype=np.int32)
+        out = np.zeros((n, 32), dtype=np.uint8)
+        self._lib.aura_crypto_hmac_sha256_batch(n, kb, len(kb), ptrs, lens.ctypes.data, out.ctypes.data)
+        return out
+
+    def vid_canny_edges(self, img_gray, low_thresh: float | None = None, high_thresh: float | None = None):
+        import numpy as np
+        arr = np.ascontiguousarray(img_gray, dtype=np.float32)
+        h, w = arr.shape
+        if high_thresh is None:
+            gx = np.abs(np.diff(arr, axis=1))
+            gy = np.abs(np.diff(arr, axis=0))
+            gm = float(np.mean(gx) + np.mean(gy))
+            gs = float(np.std(gx) + np.std(gy))
+            high_thresh = self.ctrl_vid_canny_thresholds(gm, gs) if self._ctrl is not None else max(0.1, gm + 1.5 * gs)
+        if low_thresh is None:
+            low_thresh = float(high_thresh) * 0.4
+        out = np.zeros((h, w), dtype=np.uint8)
+        self._lib.aura_vid_canny_edges_2d(w, h, arr.ctypes.data, float(low_thresh), float(high_thresh), out.ctypes.data)
+        return out
+
+    def net_token_bucket_police(self, timestamps_sec, pkt_bytes, cir_bps: float, cbs_bytes: float, pir_bps: float, pbs_bytes: float):
+        import numpy as np
+        ts = np.ascontiguousarray(timestamps_sec, dtype=np.float64)
+        pb = np.ascontiguousarray(pkt_bytes, dtype=np.int32)
+        if self._ctrl is not None and len(pb) > 0:
+            self.ctrl_net_qos_color(cbs_bytes, pbs_bytes, int(pb[0]))
+        out = np.zeros(len(ts), dtype=np.uint8)
+        self._lib.aura_net_token_bucket_police(len(ts), ts.ctypes.data, pb.ctypes.data, float(cir_bps), float(cbs_bytes), float(pir_bps), float(pbs_bytes), out.ctypes.data)
+        return out
+
+    def rob_ukf_fuse_2d(self, dt, init_state, imu_accel, imu_yawrate,
+                        gps_xy=None, gps_valid=None, q_accel=0.2, q_yawrate=0.01, r_gps=2.0,
+                        kappa: float | None = None):
+        import numpy as np
+        s0 = np.ascontiguousarray(init_state, dtype=np.float64)
+        ia = np.ascontiguousarray(imu_accel, dtype=np.float64)
+        iw = np.ascontiguousarray(imu_yawrate, dtype=np.float64)
+        gxy = np.ascontiguousarray(gps_xy, dtype=np.float64) if gps_xy is not None else None
+        gv = np.ascontiguousarray(gps_valid, dtype=np.uint8) if gps_valid is not None else None
+        if kappa is None:
+            kappa = self.ctrl_rob_ukf_kappa(4) if self._ctrl is not None else 0.0
+        out = np.zeros((len(ia), 4), dtype=np.float64)
+        self._lib.aura_rob_ukf_fuse_2d(
+            len(ia), float(dt), s0.ctypes.data, ia.ctypes.data, iw.ctypes.data,
+            gxy.ctypes.data if gxy is not None else None,
+            gv.ctypes.data if gv is not None else None,
+            float(q_accel), float(q_yawrate), float(r_gps), float(kappa), out.ctypes.data,
+        )
+        return out

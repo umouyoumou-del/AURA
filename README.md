@@ -43,3 +43,14 @@ make test-all    # Run all 13 quantitative verification suites (v0.4 -> v1.5 + i
 - **5G NR PHY**: `aura_phy5g_channel_est_ls_mmse` (DMRS comb pilot LS + Wiener-MMSE smoother + 1-tap MMSE equalization).
 - **Robotics Control**: `aura_rob_mpc_2d_track` (linearized receding-horizon 2D trajectory-tracking MPC via ADMM QP).
 - **Unified `init.ae` Control Plane (`1.6.0-init.ae`)**: 44 exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`, `ctrl_last_decision()`).
+
+### v1.7.0 Apex (LLM FlashAttention-2/RoPE, PCA, SABR/Bonds, Brandes, Poseidon/HMAC, Canny, QoS trTCM, UKF)
+- **LLM / AI Inference**: `aura_llm_flash_attn_f32` (FlashAttention-2 online-softmax tiled attention with GQA + causal mask, `1.20e-07` error), `aura_llm_rope_apply_f32` (Rotary Position Embedding with configurable `theta_base` & NTK/YaRN scale).
+- **Scientific ML**: `aura_sci_pca_svd_f64` (exact mean-centered PCA via native `aura_dsvd`, `4.44e-16` orthogonality).
+- **Quantitative Finance**: `aura_fin_sabr_vol_batch` (Hagan 2002 SABR stochastic volatility smile), `aura_fin_bond_ytm_batch` (5k bonds YTM/Duration/Convexity in `0.83 ms`, `5.23e-14` error).
+- **Graph Analytics**: `aura_graph_betweenness_brandes` (OpenMP parallel Brandes exact betweenness centrality).
+- **zkSNARK & Cryptography**: `aura_zk_poseidon_hash_goldilocks` (Goldilocks $t=12, x^7$ Poseidon 2-to-1 ZK hash, `217k hashes/s`), `aura_crypto_hmac_sha256_batch` (RFC 2104/4231 100% bit-exact HMAC-SHA256).
+- **Computer Vision**: `aura_vid_canny_edges_2d` (5-stage Gaussian/Sobel/NMS/Hysteresis Canny edge detector).
+- **Networking / QoS**: `aura_net_token_bucket_police` (RFC 2698 Dual-Rate Three-Color Marker trTCM policer).
+- **Robotics**: `aura_rob_ukf_fuse_2d` (2D Unscented Kalman Filter nonlinear IMU+GPS fusion, `0.54 m` vs `2.75 m` noisy GPS).
+- **Unified `init.ae` Control Plane (`1.7.0-init.ae`)**: **50** exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`).

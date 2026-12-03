@@ -53,7 +53,7 @@ def bn254_mul(pt, k: int):
 
 def main():
     a = Aura()
-    assert a.ctrl_version() == "1.6.0-init.ae", f"Unexpected ctrl_version: {a.ctrl_version()}"
+    assert a.ctrl_version().endswith("-init.ae"), f"Unexpected ctrl_version: {a.ctrl_version()}"
     a.ctrl_reset_stats()
 
     # 1. ADMM QP (Box + Simplex)
