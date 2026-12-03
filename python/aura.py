@@ -377,6 +377,59 @@ class Aura:
         ]
         self._lib.aura_seismic_fwi2d_grad.restype = ctypes.c_int
 
+
+        # ---- v0.7 Bioinformatics (Parabricks-style) & CT/MRI Reconstruction ----
+        self._lib.aura_bio_sw_affine_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+        ]
+        self._lib.aura_bio_sw_affine_batch.restype = ctypes.c_int
+
+        self._lib.aura_bio_fm_align_batch.argtypes = [
+            ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+        ]
+        self._lib.aura_bio_fm_align_batch.restype = ctypes.c_int
+
+        self._lib.aura_bio_pairhmm_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_bio_pairhmm_batch.restype = ctypes.c_int
+
+        self._lib.aura_ct_radon_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_ct_radon_2d.restype = ctypes.c_int
+
+        self._lib.aura_ct_fbp_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_ct_fbp_2d.restype = ctypes.c_int
+
+        self._lib.aura_ct_sart_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_ct_sart_2d.restype = ctypes.c_int
+
+        self._lib.aura_mri_cs_fista_2d.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_mri_cs_fista_2d.restype = ctypes.c_int
+
+        self._lib.aura_mri_sense_cg_2d.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_double, ctypes.c_int, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_mri_sense_cg_2d.restype = ctypes.c_int
+
     def info(self) -> dict[str, Any]:
         st = AuraInfo()
         self._lib.aura_info(ctypes.byref(st))
@@ -970,3 +1023,150 @@ class Aura:
             ctypes.byref(misfit),
         )
         return syn, grad, misfit.value
+
+
+    # -------- v0.7 Bioinformatics (Parabricks-style) & CT/MRI Wrappers --------
+
+    def bio_sw_affine_batch(self, queries, refs, match=2, mismatch=4, gap_open=6, gap_extend=1, cigar_stride=128):
+        import numpy as np
+        n = len(queries)
+        q_bytes = [q.encode("ascii") if isinstance(q, str) else q for q in queries]
+        r_bytes = [r.encode("ascii") if isinstance(r, str) else r for r in refs]
+        q_ptrs = (ctypes.c_char_p * n)(*q_bytes)
+        r_ptrs = (ctypes.c_char_p * n)(*r_bytes)
+        q_lens = np.array([len(b) for b in q_bytes], dtype=np.int32)
+        r_lens = np.array([len(b) for b in r_bytes], dtype=np.int32)
+        scores = np.zeros(n, dtype=np.int32)
+        rbeg = np.zeros(n, dtype=np.int32)
+        rend = np.zeros(n, dtype=np.int32)
+        cig_buf = ctypes.create_string_buffer(n * cigar_stride)
+        self._lib.aura_bio_sw_affine_batch(
+            n, q_ptrs, q_lens.ctypes.data, r_ptrs, r_lens.ctypes.data,
+            int(match), int(mismatch), int(gap_open), int(gap_extend),
+            scores.ctypes.data, rbeg.ctypes.data, rend.ctypes.data,
+            ctypes.addressof(cig_buf), int(cigar_stride),
+        )
+        raw = cig_buf.raw
+        cigars = [raw[i * cigar_stride:(i + 1) * cigar_stride].split(b"\x00", 1)[0].decode("ascii") for i in range(n)]
+        return {"scores": scores, "ref_begins": rbeg, "ref_ends": rend, "cigars": cigars}
+
+    def bio_fm_align_batch(self, reference, reads, seed_len=15, seed_step=5,
+                           match=2, mismatch=4, gap_open=6, gap_extend=1, cigar_stride=128):
+        import numpy as np
+        ref_b = reference.encode("ascii") if isinstance(reference, str) else reference
+        n = len(reads)
+        r_bytes = [r.encode("ascii") if isinstance(r, str) else r for r in reads]
+        r_ptrs = (ctypes.c_char_p * n)(*r_bytes)
+        r_lens = np.array([len(b) for b in r_bytes], dtype=np.int32)
+        pos = np.zeros(n, dtype=np.int32)
+        scores = np.zeros(n, dtype=np.int32)
+        mapq = np.zeros(n, dtype=np.int32)
+        cig_buf = ctypes.create_string_buffer(n * cigar_stride)
+        self._lib.aura_bio_fm_align_batch(
+            ref_b, len(ref_b), n, r_ptrs, r_lens.ctypes.data,
+            int(seed_len), int(seed_step), int(match), int(mismatch), int(gap_open), int(gap_extend),
+            pos.ctypes.data, scores.ctypes.data, mapq.ctypes.data,
+            ctypes.addressof(cig_buf), int(cigar_stride),
+        )
+        raw = cig_buf.raw
+        cigars = [raw[i * cigar_stride:(i + 1) * cigar_stride].split(b"\x00", 1)[0].decode("ascii") for i in range(n)]
+        return {"pos": pos, "scores": scores, "mapq": mapq, "cigars": cigars}
+
+    def bio_pairhmm_batch(self, reads, base_quals, haps, ins_quals=None, del_quals=None, gcp_quals=None):
+        import numpy as np
+        nr, nh = len(reads), len(haps)
+        r_bytes = [r.encode("ascii") if isinstance(r, str) else r for r in reads]
+        h_bytes = [h.encode("ascii") if isinstance(h, str) else h for h in haps]
+        r_ptrs = (ctypes.c_char_p * nr)(*r_bytes)
+        h_ptrs = (ctypes.c_char_p * nh)(*h_bytes)
+        r_lens = np.array([len(b) for b in r_bytes], dtype=np.int32)
+        h_lens = np.array([len(b) for b in h_bytes], dtype=np.int32)
+        bq_arrs = [np.ascontiguousarray(q, dtype=np.uint8) for q in base_quals]
+        bq_ptrs = (ctypes.c_void_p * nr)(*[a.ctypes.data for a in bq_arrs])
+
+        def _opt_q(qs):
+            if qs is None:
+                return None, None
+            arrs = [np.ascontiguousarray(q, dtype=np.uint8) for q in qs]
+            return arrs, (ctypes.c_void_p * nr)(*[a.ctypes.data for a in arrs])
+
+        _ia, iq_ptrs = _opt_q(ins_quals)
+        _da, dq_ptrs = _opt_q(del_quals)
+        _ga, gq_ptrs = _opt_q(gcp_quals)
+        out = np.zeros((nr, nh), dtype=np.float64)
+        self._lib.aura_bio_pairhmm_batch(
+            nr, r_ptrs, r_lens.ctypes.data, bq_ptrs, iq_ptrs, dq_ptrs, gq_ptrs,
+            nh, h_ptrs, h_lens.ctypes.data, out.ctypes.data,
+        )
+        return out
+
+    def ct_radon_2d(self, img, angles_rad, n_det=None):
+        import numpy as np
+        img = np.ascontiguousarray(img, dtype=np.float64)
+        n = img.shape[0]
+        angles_rad = np.ascontiguousarray(angles_rad, dtype=np.float64)
+        if n_det is None:
+            n_det = int(np.ceil(np.sqrt(2.0) * n)) | 1
+        sino = np.zeros((len(angles_rad), n_det), dtype=np.float64)
+        self._lib.aura_ct_radon_2d(
+            img.ctypes.data, n, len(angles_rad), angles_rad.ctypes.data, n_det, sino.ctypes.data,
+        )
+        return sino
+
+    def ct_fbp_2d(self, sino, angles_rad, n, filter_type=1):
+        import numpy as np
+        sino = np.ascontiguousarray(sino, dtype=np.float64)
+        angles_rad = np.ascontiguousarray(angles_rad, dtype=np.float64)
+        n_angles, n_det = sino.shape
+        out = np.zeros((n, n), dtype=np.float64)
+        self._lib.aura_ct_fbp_2d(
+            sino.ctypes.data, n_angles, angles_rad.ctypes.data, n_det, int(n), int(filter_type), out.ctypes.data,
+        )
+        return out
+
+    def ct_sart_2d(self, sino, angles_rad, n, n_iters=10, relax=0.35, tv_lambda=0.008, non_negative=True, init=None):
+        import numpy as np
+        sino = np.ascontiguousarray(sino, dtype=np.float64)
+        angles_rad = np.ascontiguousarray(angles_rad, dtype=np.float64)
+        n_angles, n_det = sino.shape
+        out = np.zeros((n, n), dtype=np.float64) if init is None else np.ascontiguousarray(init.copy(), dtype=np.float64)
+        self._lib.aura_ct_sart_2d(
+            sino.ctypes.data, n_angles, angles_rad.ctypes.data, n_det, int(n),
+            int(n_iters), float(relax), float(tv_lambda), 1 if non_negative else 0, out.ctypes.data,
+        )
+        return out
+
+    def mri_cs_fista_2d(self, kspace, mask, tv_lambda=0.008, n_iters=60, tv_iters=15):
+        import numpy as np
+        ks = np.ascontiguousarray(kspace, dtype=np.complex128)
+        mask = np.ascontiguousarray(mask, dtype=np.uint8)
+        ny, nx = ks.shape
+        kr = np.ascontiguousarray(ks.real, dtype=np.float64)
+        ki = np.ascontiguousarray(ks.imag, dtype=np.float64)
+        ore = np.zeros((ny, nx), dtype=np.float64)
+        oim = np.zeros((ny, nx), dtype=np.float64)
+        self._lib.aura_mri_cs_fista_2d(
+            ny, nx, kr.ctypes.data, ki.ctypes.data, mask.ctypes.data,
+            float(tv_lambda), int(n_iters), int(tv_iters), ore.ctypes.data, oim.ctypes.data,
+        )
+        return ore + 1j * oim
+
+    def mri_sense_cg_2d(self, kspace_coils, sens_maps, mask, reg_lambda=1e-4, max_iter=50, tol=1e-6):
+        import numpy as np
+        ks = np.ascontiguousarray(kspace_coils, dtype=np.complex128)
+        sm = np.ascontiguousarray(sens_maps, dtype=np.complex128)
+        mask = np.ascontiguousarray(mask, dtype=np.uint8)
+        nc, ny, nx = ks.shape
+        kr = np.ascontiguousarray(ks.real, dtype=np.float64)
+        ki = np.ascontiguousarray(ks.imag, dtype=np.float64)
+        sr = np.ascontiguousarray(sm.real, dtype=np.float64)
+        si = np.ascontiguousarray(sm.imag, dtype=np.float64)
+        ore = np.zeros((ny, nx), dtype=np.float64)
+        oim = np.zeros((ny, nx), dtype=np.float64)
+        iters = ctypes.c_int(0)
+        self._lib.aura_mri_sense_cg_2d(
+            nc, ny, nx, kr.ctypes.data, ki.ctypes.data, sr.ctypes.data, si.ctypes.data,
+            mask.ctypes.data, float(reg_lambda), int(max_iter), float(tol),
+            ore.ctypes.data, oim.ctypes.data, ctypes.byref(iters),
+        )
+        return ore + 1j * oim, iters.value

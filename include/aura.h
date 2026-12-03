@@ -608,6 +608,119 @@ AURA_API int aura_seismic_fwi2d_grad(
     double* out_grad,
     double* out_misfit);
 
+
+/* ============================================================================
+ * AURA v0.7 Bioinformatics (Parabricks-style) & Medical Imaging (CT/MRI)
+ * ============================================================================ */
+
+/* 1. Genomics / Sequencing Alignment (Smith-Waterman Gotoh, FM-Index, Pair-HMM) */
+
+AURA_API int aura_bio_sw_affine_batch(
+    int n_pairs,
+    const char* const* queries,
+    const int32_t* q_lens,
+    const char* const* refs,
+    const int32_t* r_lens,
+    int match_score,
+    int mismatch_penalty,
+    int gap_open,
+    int gap_extend,
+    int32_t* out_scores,
+    int32_t* out_ref_begins,
+    int32_t* out_ref_ends,
+    char* out_cigars,
+    int cigar_stride);
+
+AURA_API int aura_bio_fm_align_batch(
+    const char* reference,
+    int ref_len,
+    int n_reads,
+    const char* const* reads,
+    const int32_t* read_lens,
+    int seed_len,
+    int seed_step,
+    int match_score,
+    int mismatch_penalty,
+    int gap_open,
+    int gap_extend,
+    int32_t* out_pos,
+    int32_t* out_scores,
+    int32_t* out_mapq,
+    char* out_cigars,
+    int cigar_stride);
+
+AURA_API int aura_bio_pairhmm_batch(
+    int n_reads,
+    const char* const* reads,
+    const int32_t* read_lens,
+    const uint8_t* const* base_quals,
+    const uint8_t* const* ins_quals,
+    const uint8_t* const* del_quals,
+    const uint8_t* const* gcp_quals,
+    int n_haps,
+    const char* const* haps,
+    const int32_t* hap_lens,
+    double* out_log10_lik);
+
+/* 2. CT Reconstruction (Radon Forward, Filtered Backprojection, SART + TV) */
+
+AURA_API int aura_ct_radon_2d(
+    const double* img,
+    int n,
+    int n_angles,
+    const double* angles_rad,
+    int n_det,
+    double* out_sino);
+
+AURA_API int aura_ct_fbp_2d(
+    const double* sino,
+    int n_angles,
+    const double* angles_rad,
+    int n_det,
+    int n,
+    int filter_type,
+    double* out_img);
+
+AURA_API int aura_ct_sart_2d(
+    const double* sino,
+    int n_angles,
+    const double* angles_rad,
+    int n_det,
+    int n,
+    int n_iters,
+    double relax,
+    double tv_lambda,
+    int non_negative,
+    double* out_img);
+
+/* 3. MRI Reconstruction (Compressed Sensing FISTA+TV & Multi-Coil CG-SENSE) */
+
+AURA_API int aura_mri_cs_fista_2d(
+    int ny, int nx,
+    const double* kspace_re,
+    const double* kspace_im,
+    const uint8_t* mask,
+    double tv_lambda,
+    int n_iters,
+    int tv_iters,
+    double* out_re,
+    double* out_im);
+
+AURA_API int aura_mri_sense_cg_2d(
+    int n_coils,
+    int ny, int nx,
+    const double* kspace_re,
+    const double* kspace_im,
+    const double* sens_re,
+    const double* sens_im,
+    const uint8_t* mask,
+    double reg_lambda,
+    int max_iter,
+    double tol,
+    double* out_re,
+    double* out_im,
+    int* out_iters);
+
 #ifdef __cplusplus
 }
 #endif
