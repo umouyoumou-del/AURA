@@ -785,6 +785,89 @@ AURA_API int aura_rt_volume_render(
     float step_size,
     float* out_rgb);
 
+
+/* ============================================================================
+ * AURA v0.9 Quantitative Finance & Risk Engine (MC Pricing, VaR/CVaR, Backtest)
+ * ============================================================================ */
+
+typedef struct {
+    double price;
+    double std_error;
+    double delta;
+    double gamma;
+    double vega;
+    double theta;
+    double rho;
+} aura_fin_greeks_t;
+
+typedef struct {
+    double mc_var;
+    double mc_cvar;
+    double parametric_var;
+    double parametric_cvar;
+    double portfolio_mean;
+    double portfolio_vol;
+} aura_fin_var_result_t;
+
+typedef struct {
+    double final_equity;
+    double total_return;
+    double cagr;
+    double annual_vol;
+    double sharpe_ratio;
+    double sortino_ratio;
+    double calmar_ratio;
+    double max_drawdown;
+    double win_rate;
+    double profit_factor;
+    double total_fees;
+    int32_t total_trades;
+} aura_fin_bt_stats_t;
+
+AURA_API int aura_fin_bs_exact(
+    double S0, double K, double r, double q, double sigma, double T,
+    int is_call,
+    aura_fin_greeks_t* out);
+
+/* payoff_type: 0=European, 1=Asian Arithmetic, 2=Up-and-Out Barrier, 3=Down-and-Out Barrier */
+AURA_API int aura_fin_mc_price(
+    double S0, double K, double r, double q, double sigma, double T,
+    int is_call,
+    int payoff_type,
+    double barrier,
+    int use_heston,
+    double kappa, double theta_v, double xi, double rho_h,
+    int n_paths, int n_steps,
+    uint64_t seed,
+    int compute_greeks,
+    aura_fin_greeks_t* out);
+
+AURA_API int aura_fin_portfolio_var(
+    int n_assets,
+    const double* weights,
+    const double* mu_daily,
+    const double* cov_daily,
+    double portfolio_value,
+    double horizon_days,
+    double confidence,
+    int n_sims,
+    uint64_t seed,
+    aura_fin_var_result_t* out_res,
+    double* out_component_var);
+
+AURA_API int aura_fin_backtest(
+    int n_bars,
+    const double* close,
+    const double* target_pos,
+    double init_cash,
+    double fee_bps,
+    double slippage_bps,
+    double rf_annual,
+    double bars_per_year,
+    double* out_equity,
+    double* out_drawdown,
+    aura_fin_bt_stats_t* out_stats);
+
 #ifdef __cplusplus
 }
 #endif

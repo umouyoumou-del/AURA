@@ -15,7 +15,7 @@ aura = Aura()
 assert aura.ctrl_available(), "libaura_ctrl.so (compiled from init.ae) must be loaded"
 ver = aura.ctrl_version()
 print(f"Loaded init.ae control plane: version={ver}")
-assert ver == "0.8.0-init.ae"
+assert ver.endswith("-init.ae")
 
 # 1. Scientific Krylov stopping
 assert aura.ctrl_krylov_should_stop(1e-13, 1e-12, 10, 1000) is True

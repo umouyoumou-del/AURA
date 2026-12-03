@@ -66,6 +66,44 @@ class AuraRTMaterial(ctypes.Structure):
         ("mat_type", ctypes.c_int32),
     ]
 
+
+class AuraFinGreeks(ctypes.Structure):
+    _fields_ = [
+        ("price", ctypes.c_double),
+        ("std_error", ctypes.c_double),
+        ("delta", ctypes.c_double),
+        ("gamma", ctypes.c_double),
+        ("vega", ctypes.c_double),
+        ("theta", ctypes.c_double),
+        ("rho", ctypes.c_double),
+    ]
+
+class AuraFinVarResult(ctypes.Structure):
+    _fields_ = [
+        ("mc_var", ctypes.c_double),
+        ("mc_cvar", ctypes.c_double),
+        ("parametric_var", ctypes.c_double),
+        ("parametric_cvar", ctypes.c_double),
+        ("portfolio_mean", ctypes.c_double),
+        ("portfolio_vol", ctypes.c_double),
+    ]
+
+class AuraFinBtStats(ctypes.Structure):
+    _fields_ = [
+        ("final_equity", ctypes.c_double),
+        ("total_return", ctypes.c_double),
+        ("cagr", ctypes.c_double),
+        ("annual_vol", ctypes.c_double),
+        ("sharpe_ratio", ctypes.c_double),
+        ("sortino_ratio", ctypes.c_double),
+        ("calmar_ratio", ctypes.c_double),
+        ("max_drawdown", ctypes.c_double),
+        ("win_rate", ctypes.c_double),
+        ("profit_factor", ctypes.c_double),
+        ("total_fees", ctypes.c_double),
+        ("total_trades", ctypes.c_int32),
+    ]
+
 class Aura:
     def __init__(self, lib_path: str | Path | None = None) -> None:
         if lib_path is None:
@@ -469,6 +507,36 @@ class Aura:
         ]
         self._lib.aura_rt_volume_render.restype = ctypes.c_int
 
+
+        # ---- v0.9 Quantitative Finance & Risk Kernels ----
+        self._lib.aura_fin_bs_exact.argtypes = [
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_bs_exact.restype = ctypes.c_int
+
+        self._lib.aura_fin_mc_price.argtypes = [
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_double,
+            ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_mc_price.restype = ctypes.c_int
+
+        self._lib.aura_fin_portfolio_var.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_portfolio_var.restype = ctypes.c_int
+
+        self._lib.aura_fin_backtest.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_backtest.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -501,6 +569,12 @@ class Aura:
                 self._ctrl.aura_ctrl_rt_denoise_passes.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_rt_vol_step.argtypes = [ctypes.c_double, ctypes.c_double]
                 self._ctrl.aura_ctrl_rt_vol_step.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_fin_kelly_fraction.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_fin_kelly_fraction.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_fin_var_breach.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_fin_var_breach.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_fin_mc_paths_needed.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_fin_mc_paths_needed.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
 
@@ -1379,3 +1453,68 @@ class Aura:
 
     def ctrl_rt_vol_step(self, voxel_size: float, max_sigma_t: float) -> float:
         return float(self._ctrl.aura_ctrl_rt_vol_step(float(voxel_size), float(max_sigma_t)))
+
+
+    # -------- v0.9 Quantitative Finance, Risk VaR & Backtest Wrappers --------
+
+    def fin_bs_exact(self, S0, K, r, q, sigma, T, is_call=True):
+        out = AuraFinGreeks()
+        self._lib.aura_fin_bs_exact(
+            float(S0), float(K), float(r), float(q), float(sigma), float(T),
+            1 if is_call else 0, ctypes.byref(out),
+        )
+        return {k: getattr(out, k) for k, _ in AuraFinGreeks._fields_}
+
+    def fin_mc_price(self, S0, K, r, q, sigma, T, is_call=True, payoff_type=0, barrier=0.0,
+                     use_heston=False, kappa=2.0, theta_v=0.04, xi=0.3, rho_h=-0.7,
+                     n_paths=100000, n_steps=64, seed=42, compute_greeks=True):
+        out = AuraFinGreeks()
+        self._lib.aura_fin_mc_price(
+            float(S0), float(K), float(r), float(q), float(sigma), float(T),
+            1 if is_call else 0, int(payoff_type), float(barrier),
+            1 if use_heston else 0, float(kappa), float(theta_v), float(xi), float(rho_h),
+            int(n_paths), int(n_steps), int(seed), 1 if compute_greeks else 0, ctypes.byref(out),
+        )
+        return {k: getattr(out, k) for k, _ in AuraFinGreeks._fields_}
+
+    def fin_portfolio_var(self, weights, mu_daily, cov_daily, portfolio_value=1_000_000.0,
+                          horizon_days=1.0, confidence=0.99, n_sims=200000, seed=42):
+        import numpy as np
+        w = np.ascontiguousarray(weights, dtype=np.float64)
+        mu = np.ascontiguousarray(mu_daily, dtype=np.float64)
+        cov = np.ascontiguousarray(cov_daily, dtype=np.float64)
+        out = AuraFinVarResult()
+        comp = np.zeros(len(w), dtype=np.float64)
+        rc = self._lib.aura_fin_portfolio_var(
+            len(w), w.ctypes.data, mu.ctypes.data, cov.ctypes.data,
+            float(portfolio_value), float(horizon_days), float(confidence),
+            int(n_sims), int(seed), ctypes.byref(out), comp.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_fin_portfolio_var failed with code {rc}")
+        return {k: getattr(out, k) for k, _ in AuraFinVarResult._fields_}, comp
+
+    def fin_backtest(self, close, target_pos, init_cash=1_000_000.0, fee_bps=5.0,
+                     slippage_bps=2.0, rf_annual=0.03, bars_per_year=252.0):
+        import numpy as np
+        c = np.ascontiguousarray(close, dtype=np.float64)
+        p = np.ascontiguousarray(target_pos, dtype=np.float64)
+        eq = np.zeros(len(c), dtype=np.float64)
+        dd = np.zeros(len(c), dtype=np.float64)
+        st = AuraFinBtStats()
+        self._lib.aura_fin_backtest(
+            len(c), c.ctypes.data, p.ctypes.data,
+            float(init_cash), float(fee_bps), float(slippage_bps),
+            float(rf_annual), float(bars_per_year),
+            eq.ctypes.data, dd.ctypes.data, ctypes.byref(st),
+        )
+        return eq, dd, {k: getattr(st, k) for k, _ in AuraFinBtStats._fields_}
+
+    def ctrl_fin_kelly_fraction(self, win_prob: float, win_loss_ratio: float, max_leverage: float = 1.0) -> float:
+        return float(self._ctrl.aura_ctrl_fin_kelly_fraction(float(win_prob), float(win_loss_ratio), float(max_leverage)))
+
+    def ctrl_fin_var_breach(self, cur_var: float, var_limit: float, cur_dd: float, max_dd_limit: float) -> int:
+        return int(self._ctrl.aura_ctrl_fin_var_breach(float(cur_var), float(var_limit), float(cur_dd), float(max_dd_limit)))
+
+    def ctrl_fin_mc_paths_needed(self, target_se: float, pilot_std: float, min_paths: int = 10000, max_paths: int = 2000000) -> int:
+        return int(self._ctrl.aura_ctrl_fin_mc_paths_needed(float(target_se), float(pilot_std), int(min_paths), int(max_paths)))

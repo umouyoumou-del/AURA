@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v0.8.0
+# AURA (Aether Unified Runtime Architecture) v0.9.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "0.8.0-init.ae"
+    return "0.9.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 0.8.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 0.9.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -304,3 +304,38 @@ def ctrl_rt_vol_step(voxel_size: float, max_sigma_t: float) -> float:
     if s < 0.005:
         s = 0.005
     return s
+
+# ==============================================================================
+# v0.9 CPU Control Plane — Quantitative Finance, Risk VaR & Backtesting
+# ==============================================================================
+
+def ctrl_fin_kelly_fraction(win_prob: float, win_loss_ratio: float, max_leverage: float = 1.0) -> float:
+    """Capped Kelly criterion optimal position fraction f* = (p*b - (1-p)) / b."""
+    if win_loss_ratio <= 1e-12 or win_prob <= 0.0:
+        return 0.0
+    f = (win_prob * win_loss_ratio - (1.0 - win_prob)) / win_loss_ratio
+    if f < 0.0:
+        return 0.0
+    if f > max_leverage:
+        return max_leverage
+    return f
+
+def ctrl_fin_var_breach(cur_var: float, var_limit: float, cur_drawdown: float, max_dd_limit: float) -> int:
+    """Real-time risk circuit breaker: 0 = OK, 1 = REDUCE (VaR breach), 2 = HALT (MaxDD breach)."""
+    if max_dd_limit > 0.0 and cur_drawdown >= max_dd_limit:
+        return 2
+    if var_limit > 0.0 and cur_var >= var_limit:
+        return 1
+    return 0
+
+def ctrl_fin_mc_paths_needed(target_se: float, pilot_std: float, min_paths: int = 10000, max_paths: int = 2000000) -> int:
+    """Adaptive Monte Carlo sample-size planner N = (sigma / target_se)^2."""
+    if target_se <= 1e-12 or pilot_std <= 0.0:
+        return min_paths
+    ratio = pilot_std / target_se
+    n = int(ratio * ratio + 0.5)
+    if n < min_paths:
+        return min_paths
+    if n > max_paths:
+        return max_paths
+    return n

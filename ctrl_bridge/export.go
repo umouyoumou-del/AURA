@@ -216,3 +216,20 @@ func aura_ctrl_rt_denoise_passes(spp C.int) C.int {
 func aura_ctrl_rt_vol_step(voxelSize C.double, maxSigmaT C.double) C.double {
 	return C.double(ctrl_rt_vol_step(float64(voxelSize), float64(maxSigmaT)))
 }
+
+// ---- v0.9 Quantitative Finance Control Plane ----
+
+//export aura_ctrl_fin_kelly_fraction
+func aura_ctrl_fin_kelly_fraction(winProb C.double, winLossRatio C.double, maxLeverage C.double) C.double {
+	return C.double(ctrl_fin_kelly_fraction(float64(winProb), float64(winLossRatio), float64(maxLeverage)))
+}
+
+//export aura_ctrl_fin_var_breach
+func aura_ctrl_fin_var_breach(curVar C.double, varLimit C.double, curDd C.double, maxDdLimit C.double) C.int {
+	return C.int(ctrl_fin_var_breach(float64(curVar), float64(varLimit), float64(curDd), float64(maxDdLimit)))
+}
+
+//export aura_ctrl_fin_mc_paths_needed
+func aura_ctrl_fin_mc_paths_needed(targetSe C.double, pilotStd C.double, minPaths C.int, maxPaths C.int) C.int {
+	return C.int(ctrl_fin_mc_paths_needed(float64(targetSe), float64(pilotStd), int(minPaths), int(maxPaths)))
+}
