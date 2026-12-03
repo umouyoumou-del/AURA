@@ -176,7 +176,7 @@ def test_realtime_filters():
 def test_init_ae_v12_ctrl():
     print("\n[5] init.ae v1.2.0 Video Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.2.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert abs(aura.ctrl_vid_denoise_strength(0.08) - 0.104) < 1e-6
     assert aura.ctrl_vid_stab_radius(30.0, 3.5) >= 4
     assert 0.3 <= aura.ctrl_vid_sr_sharpness(2.0) <= 0.8

@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v1.2.0
+# AURA (Aether Unified Runtime Architecture) v1.3.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.2.0-init.ae"
+    return "1.3.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 1.2.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 1.3.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -437,3 +437,33 @@ def ctrl_vid_sr_sharpness(scale: float) -> float:
     if scale <= 2.5:
         return 0.55
     return 0.70
+
+# ==============================================================================
+# v1.3 CPU Control Plane — DOCA Packet Steering, 5G NR AMC & ECMP Routing
+# ==============================================================================
+
+def ctrl_phy5g_mcs_select(snr_db: float) -> int:
+    """5G NR Adaptive Modulation & Coding selector: 0=QPSK, 1=16-QAM, 2=64-QAM."""
+    if snr_db < 10.0:
+        return 0
+    if snr_db < 18.0:
+        return 1
+    return 2
+
+def ctrl_net_rss_queue(rss_hash: int, n_queues: int) -> int:
+    """Map 32-bit Toeplitz RSS hash to receive queue index [0, n_queues)."""
+    if n_queues <= 1:
+        return 0
+    h = rss_hash
+    if h < 0:
+        h = -h
+    return h % n_queues
+
+def ctrl_route_ecmp_select(flow_hash: int, n_paths: int) -> int:
+    """Equal-Cost Multi-Path (ECMP) next-hop index selector."""
+    if n_paths <= 1:
+        return 0
+    h = flow_hash
+    if h < 0:
+        h = -h
+    return h % n_paths

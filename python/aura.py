@@ -104,6 +104,22 @@ class AuraFinBtStats(ctypes.Structure):
         ("total_trades", ctypes.c_int32),
     ]
 
+
+class AuraNetPktMeta(ctypes.Structure):
+    _fields_ = [
+        ("src_ip", ctypes.c_uint32),
+        ("dst_ip", ctypes.c_uint32),
+        ("src_port", ctypes.c_uint16),
+        ("dst_port", ctypes.c_uint16),
+        ("l4_offset", ctypes.c_uint16),
+        ("proto", ctypes.c_uint8),
+        ("valid", ctypes.c_uint8),
+        ("checksum_ok", ctypes.c_uint8),
+        ("_pad", ctypes.c_uint8 * 3),
+        ("rss_hash", ctypes.c_uint32),
+        ("crc32c", ctypes.c_uint32),
+    ]
+
 class Aura:
     def __init__(self, lib_path: str | Path | None = None) -> None:
         if lib_path is None:
@@ -639,6 +655,49 @@ class Aura:
         ]
         self._lib.aura_vid_filter_2d.restype = ctypes.c_int
 
+
+        # ---- v1.3 DOCA Packet Processing, 5G NR PHY & Software Routing ----
+        self._lib.aura_net_parse_ipv4_batch.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        self._lib.aura_net_parse_ipv4_batch.restype = ctypes.c_int
+
+        self._lib.aura_net_dpi_ac_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_net_dpi_ac_batch.restype = ctypes.c_int
+
+        self._lib.aura_phy5g_ofdm_mod.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_phy5g_ofdm_mod.restype = ctypes.c_int
+
+        self._lib.aura_phy5g_ofdm_demod.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_phy5g_ofdm_demod.restype = ctypes.c_int
+
+        self._lib.aura_phy5g_mimo_mmse_eq.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_phy5g_mimo_mmse_eq.restype = ctypes.c_int
+
+        self._lib.aura_phy5g_ldpc_minsum.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_double, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_phy5g_ldpc_minsum.restype = ctypes.c_int
+
+        self._lib.aura_route_lpm_ipv4_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_route_lpm_ipv4_batch.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -693,6 +752,12 @@ class Aura:
                 self._ctrl.aura_ctrl_vid_stab_radius.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_vid_sr_sharpness.argtypes = [ctypes.c_double]
                 self._ctrl.aura_ctrl_vid_sr_sharpness.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_phy5g_mcs_select.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_phy5g_mcs_select.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_net_rss_queue.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_net_rss_queue.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_route_ecmp_select.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_route_ecmp_select.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
 
@@ -1853,3 +1918,107 @@ class Aura:
 
     def ctrl_vid_sr_sharpness(self, scale: float) -> float:
         return float(self._ctrl.aura_ctrl_vid_sr_sharpness(float(scale)))
+
+
+    # -------- v1.3 DOCA Packet Processing, 5G NR PHY & Software Routing Wrappers --------
+
+    def net_parse_ipv4_batch(self, pkts):
+        import numpy as np
+        n = len(pkts)
+        ptrs = (ctypes.c_char_p * n)(*pkts)
+        lens = np.array([len(p) for p in pkts], dtype=np.int32)
+        out = (AuraNetPktMeta * n)()
+        self._lib.aura_net_parse_ipv4_batch(n, ptrs, lens.ctypes.data, ctypes.byref(out))
+        return out
+
+    def net_dpi_ac_batch(self, patterns, payloads):
+        import numpy as np
+        np_ = len(patterns)
+        nk = len(payloads)
+        p_ptrs = (ctypes.c_char_p * np_)(*patterns)
+        p_lens = np.array([len(p) for p in patterns], dtype=np.int32)
+        d_ptrs = (ctypes.c_char_p * nk)(*payloads)
+        d_lens = np.array([len(d) for d in payloads], dtype=np.int32)
+        first_r = np.full(nk, -1, dtype=np.int32)
+        cnts = np.zeros(nk, dtype=np.int32)
+        self._lib.aura_net_dpi_ac_batch(
+            np_, p_ptrs, p_lens.ctypes.data, nk, d_ptrs, d_lens.ctypes.data,
+            first_r.ctypes.data, cnts.ctypes.data,
+        )
+        return first_r, cnts
+
+    def phy5g_ofdm_mod(self, bits, n_sym: int, n_fft: int, cp_len: int, mod_order: int = 4):
+        import numpy as np
+        b = np.ascontiguousarray(bits, dtype=np.uint8)
+        out_re = np.zeros((n_sym, n_fft + cp_len), dtype=np.float64)
+        out_im = np.zeros((n_sym, n_fft + cp_len), dtype=np.float64)
+        self._lib.aura_phy5g_ofdm_mod(n_sym, n_fft, cp_len, mod_order, b.ctypes.data, out_re.ctypes.data, out_im.ctypes.data)
+        return out_re + 1j * out_im
+
+    def phy5g_ofdm_demod(self, rx_sig, n_sym: int, n_fft: int, cp_len: int, mod_order: int = 4):
+        import numpy as np
+        arr = np.ascontiguousarray(rx_sig, dtype=np.complex128)
+        re = np.ascontiguousarray(arr.real, dtype=np.float64)
+        im = np.ascontiguousarray(arr.imag, dtype=np.float64)
+        eq_re = np.zeros((n_sym, n_fft), dtype=np.float64)
+        eq_im = np.zeros((n_sym, n_fft), dtype=np.float64)
+        bits = np.zeros(n_sym * n_fft * mod_order, dtype=np.uint8)
+        self._lib.aura_phy5g_ofdm_demod(
+            n_sym, n_fft, cp_len, mod_order, re.ctypes.data, im.ctypes.data,
+            eq_re.ctypes.data, eq_im.ctypes.data, bits.ctypes.data,
+        )
+        return eq_re + 1j * eq_im, bits
+
+    def phy5g_mimo_mmse_eq(self, H, y, noise_var: float):
+        import numpy as np
+        H = np.ascontiguousarray(H, dtype=np.complex128)
+        y = np.ascontiguousarray(y, dtype=np.complex128)
+        n_sc, n_rx, n_tx = H.shape
+        hr = np.ascontiguousarray(H.real, dtype=np.float64)
+        hi = np.ascontiguousarray(H.imag, dtype=np.float64)
+        yr = np.ascontiguousarray(y.real, dtype=np.float64)
+        yi = np.ascontiguousarray(y.imag, dtype=np.float64)
+        xr = np.zeros((n_sc, n_tx), dtype=np.float64)
+        xi = np.zeros((n_sc, n_tx), dtype=np.float64)
+        self._lib.aura_phy5g_mimo_mmse_eq(
+            n_sc, n_rx, n_tx, hr.ctypes.data, hi.ctypes.data, yr.ctypes.data, yi.ctypes.data,
+            float(noise_var), xr.ctypes.data, xi.ctypes.data,
+        )
+        return xr + 1j * xi
+
+    def phy5g_ldpc_minsum(self, n_checks: int, n_vars: int, indptr, indices, llr_in,
+                          alpha: float = 0.75, max_iter: int = 30):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        llr = np.ascontiguousarray(llr_in, dtype=np.float64)
+        bits = np.zeros(n_vars, dtype=np.uint8)
+        it = ctypes.c_int(0)
+        ok = ctypes.c_int(0)
+        self._lib.aura_phy5g_ldpc_minsum(
+            n_checks, n_vars, ip.ctypes.data, ix.ctypes.data, llr.ctypes.data,
+            float(alpha), int(max_iter), bits.ctypes.data, ctypes.byref(it), ctypes.byref(ok),
+        )
+        return bits, it.value, bool(ok.value)
+
+    def route_lpm_ipv4_batch(self, route_prefixes, route_lens, route_nexthops, lookup_ips):
+        import numpy as np
+        rp = np.ascontiguousarray(route_prefixes, dtype=np.uint32)
+        rl = np.ascontiguousarray(route_lens, dtype=np.uint8)
+        rn = np.ascontiguousarray(route_nexthops, dtype=np.int32)
+        lk = np.ascontiguousarray(lookup_ips, dtype=np.uint32)
+        out = np.full(len(lk), -1, dtype=np.int32)
+        self._lib.aura_route_lpm_ipv4_batch(
+            len(rp), rp.ctypes.data, rl.ctypes.data, rn.ctypes.data,
+            len(lk), lk.ctypes.data, out.ctypes.data,
+        )
+        return out
+
+    def ctrl_phy5g_mcs_select(self, snr_db: float) -> int:
+        return int(self._ctrl.aura_ctrl_phy5g_mcs_select(float(snr_db)))
+
+    def ctrl_net_rss_queue(self, rss_hash: int, n_queues: int) -> int:
+        return int(self._ctrl.aura_ctrl_net_rss_queue(int(rss_hash & 0x7FFFFFFF), int(n_queues)))
+
+    def ctrl_route_ecmp_select(self, flow_hash: int, n_paths: int) -> int:
+        return int(self._ctrl.aura_ctrl_route_ecmp_select(int(flow_hash & 0x7FFFFFFF), int(n_paths)))

@@ -1031,6 +1031,82 @@ AURA_API int aura_vid_filter_2d(
     float p0, float p1, float p2, float p3,
     float* out_rgb);
 
+
+/* ============================================================================
+ * AURA v1.3 DOCA-Style Packet Processing, 5G NR PHY & Software Routing
+ * ============================================================================ */
+
+typedef struct {
+    uint32_t src_ip;
+    uint32_t dst_ip;
+    uint16_t src_port;
+    uint16_t dst_port;
+    uint16_t l4_offset;
+    uint8_t  proto;
+    uint8_t  valid;
+    uint8_t  checksum_ok;
+    uint8_t  _pad[3];
+    uint32_t rss_hash;
+    uint32_t crc32c;
+} aura_net_pkt_meta_t;
+
+AURA_API int aura_net_parse_ipv4_batch(
+    int n_pkts,
+    const uint8_t* const* pkts,
+    const int32_t* pkt_lens,
+    aura_net_pkt_meta_t* out_meta);
+
+AURA_API int aura_net_dpi_ac_batch(
+    int n_patterns,
+    const uint8_t* const* patterns,
+    const int32_t* pat_lens,
+    int n_pkts,
+    const uint8_t* const* payloads,
+    const int32_t* pay_lens,
+    int32_t* out_first_rule,
+    int32_t* out_match_count);
+
+AURA_API int aura_phy5g_ofdm_mod(
+    int n_sym, int n_fft, int cp_len, int mod_order,
+    const uint8_t* bits,
+    double* out_tx_re,
+    double* out_tx_im);
+
+AURA_API int aura_phy5g_ofdm_demod(
+    int n_sym, int n_fft, int cp_len, int mod_order,
+    const double* rx_re,
+    const double* rx_im,
+    double* out_eq_re,
+    double* out_eq_im,
+    uint8_t* out_bits);
+
+AURA_API int aura_phy5g_mimo_mmse_eq(
+    int n_sc, int n_rx, int n_tx,
+    const double* H_re, const double* H_im,
+    const double* y_re, const double* y_im,
+    double noise_var,
+    double* out_x_re, double* out_x_im);
+
+AURA_API int aura_phy5g_ldpc_minsum(
+    int n_checks, int n_vars,
+    const int32_t* h_indptr,
+    const int32_t* h_indices,
+    const double* llr_in,
+    double alpha,
+    int max_iter,
+    uint8_t* out_bits,
+    int* out_iters,
+    int* out_syndrome_ok);
+
+AURA_API int aura_route_lpm_ipv4_batch(
+    int n_routes,
+    const uint32_t* route_prefixes,
+    const uint8_t* route_lens,
+    const int32_t* route_nexthops,
+    int n_lookups,
+    const uint32_t* lookup_ips,
+    int32_t* out_nexthops);
+
 #ifdef __cplusplus
 }
 #endif

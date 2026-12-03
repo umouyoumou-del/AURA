@@ -282,3 +282,20 @@ func aura_ctrl_vid_stab_radius(fps C.double, jitterPx C.double) C.int {
 func aura_ctrl_vid_sr_sharpness(scale C.double) C.double {
 	return C.double(ctrl_vid_sr_sharpness(float64(scale)))
 }
+
+// ---- v1.3 DOCA / 5G PHY / Routing Control Plane ----
+
+//export aura_ctrl_phy5g_mcs_select
+func aura_ctrl_phy5g_mcs_select(snrDb C.double) C.int {
+	return C.int(ctrl_phy5g_mcs_select(float64(snrDb)))
+}
+
+//export aura_ctrl_net_rss_queue
+func aura_ctrl_net_rss_queue(rssHash C.int, nQueues C.int) C.int {
+	return C.int(ctrl_net_rss_queue(int(rssHash), int(nQueues)))
+}
+
+//export aura_ctrl_route_ecmp_select
+func aura_ctrl_route_ecmp_select(flowHash C.int, nPaths C.int) C.int {
+	return C.int(ctrl_route_ecmp_select(int(flowHash), int(nPaths)))
+}
