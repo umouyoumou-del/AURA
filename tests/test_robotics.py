@@ -186,7 +186,7 @@ def test_astar_planning():
 def test_init_ae_v14_ctrl():
     print("\n[5] init.ae v1.4.0 Robotics Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.4.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert aura.ctrl_rob_icp_converged(0.001, 0.0009999, 1e-6, 10, 50) is True
     assert aura.ctrl_rob_ekf_mahalanobis_gate(4.5, 9.21) is True
     assert aura.ctrl_rob_ekf_mahalanobis_gate(15.0, 9.21) is False

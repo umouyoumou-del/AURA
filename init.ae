@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v1.4.0
+# AURA (Aether Unified Runtime Architecture) v1.5.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.4.0-init.ae"
+    return "1.5.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 1.4.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 1.5.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -496,3 +496,24 @@ def ctrl_rob_plan_safety_speed(min_obs_dist: float, max_speed: float, stop_dist:
     if frac > 1.0:
         frac = 1.0
     return max_speed * frac
+
+# ==============================================================================
+# v1.5 CPU Control Plane — Pro Optimization & Continuous Motion Planning
+# ==============================================================================
+
+def ctrl_opt_lbfgs_converged(grad_norm: float, tol: float, iter_idx: int, max_iter: int) -> bool:
+    """L-BFGS first-order optimality stopping gate."""
+    if grad_norm <= tol:
+        return true
+    if iter_idx >= max_iter:
+        return true
+    return false
+
+def ctrl_rob_rrt_step(map_diag: float) -> float:
+    """Choose RRT* extension step size proportional to map diagonal."""
+    s = map_diag * 0.05
+    if s < 1.0:
+        s = 1.0
+    if s > 15.0:
+        s = 15.0
+    return s

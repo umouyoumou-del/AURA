@@ -1167,6 +1167,71 @@ AURA_API int aura_rob_astar_2d(
     int* out_path_len,
     double* out_cost);
 
+
+/* ============================================================================
+ * AURA v1.5 Pro Cross-Cutting Capabilities (L-BFGS, STFT/FIR, RRT*, SHA-256)
+ * ============================================================================ */
+
+typedef double (*aura_opt_fg_fn)(int n, const double* x, double* grad, void* user_data);
+
+AURA_API int aura_opt_lbfgs(
+    int n,
+    double* x,
+    aura_opt_fg_fn fg_fn,
+    void* user_data,
+    int m_history,
+    int max_iter,
+    double grad_tol,
+    double* out_fval,
+    int* out_iters);
+
+AURA_API int aura_sig_stft_f64(
+    const double* signal,
+    int n_samples,
+    int n_fft,
+    int hop_len,
+    double* out_re,
+    double* out_im,
+    int* out_n_frames);
+
+AURA_API int aura_sig_fir_filter_f64(
+    const double* signal, int n_samples,
+    const double* taps, int n_taps,
+    double* out);
+
+AURA_API int aura_rob_voxel_downsample_3d(
+    int n_pts,
+    const double* pts,
+    double voxel_size,
+    int max_out,
+    double* out_pts,
+    int* out_n);
+
+AURA_API int aura_rob_rrt_star_2d(
+    int w, int h,
+    const uint8_t* occ_grid,
+    double sx, double sy,
+    double gx, double gy,
+    double step_size,
+    double rewire_radius,
+    int max_iters,
+    uint64_t seed,
+    int max_path_len,
+    double* out_path_xy,
+    int* out_path_len,
+    double* out_cost);
+
+AURA_API int aura_crypto_sha256_batch(
+    int n_msgs,
+    const uint8_t* const* msgs,
+    const int32_t* msg_lens,
+    uint8_t* out_digests);
+
+AURA_API int aura_crypto_merkle_root_sha256(
+    int n_leaves,
+    const uint8_t* leaf_hashes,
+    uint8_t out_root[32]);
+
 #ifdef __cplusplus
 }
 #endif

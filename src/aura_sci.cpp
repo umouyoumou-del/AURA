@@ -861,8 +861,8 @@ AURA_API int aura_deigh_sym(
         if (d[i] != 0.0) {
             for (int j = 0; j < i; ++j) {
                 double g = 0.0;
-                for (int k = 0; k < i; ++k) g += Z[(size_t)i * n + k] * Z[(size_t)k * n + j];
-                for (int k = 0; k < i; ++k) Z[(size_t)k * n + j] -= g * Z[(size_t)k * n + i];
+                for (size_t k = 0; k < (size_t)i; ++k) g += Z[(size_t)i * n + k] * Z[k * (size_t)n + j];
+                for (size_t k = 0; k < (size_t)i; ++k) Z[k * (size_t)n + j] -= g * Z[k * (size_t)n + i];
             }
         }
         d[i] = Z[(size_t)i * n + i];

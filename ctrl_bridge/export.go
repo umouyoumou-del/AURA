@@ -322,3 +322,18 @@ func aura_ctrl_rob_ekf_mahalanobis_gate(innovSq C.double, chi2Thresh C.double) C
 func aura_ctrl_rob_plan_safety_speed(minObsDist C.double, maxSpeed C.double, stopDist C.double) C.double {
 	return C.double(ctrl_rob_plan_safety_speed(float64(minObsDist), float64(maxSpeed), float64(stopDist)))
 }
+
+// ---- v1.5 Pro Control Plane ----
+
+//export aura_ctrl_opt_lbfgs_converged
+func aura_ctrl_opt_lbfgs_converged(gradNorm C.double, tol C.double, iterIdx C.int, maxIter C.int) C.int {
+	if ctrl_opt_lbfgs_converged(float64(gradNorm), float64(tol), int(iterIdx), int(maxIter)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_rob_rrt_step
+func aura_ctrl_rob_rrt_step(mapDiag C.double) C.double {
+	return C.double(ctrl_rob_rrt_step(float64(mapDiag)))
+}

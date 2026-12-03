@@ -132,6 +132,15 @@ class AuraRobEdge2D(ctypes.Structure):
         ("info_theta", ctypes.c_double),
     ]
 
+
+AURA_OPT_FG_CB = ctypes.CFUNCTYPE(
+    ctypes.c_double,
+    ctypes.c_int,
+    ctypes.POINTER(ctypes.c_double),
+    ctypes.POINTER(ctypes.c_double),
+    ctypes.c_void_p,
+)
+
 class Aura:
     def __init__(self, lib_path: str | Path | None = None) -> None:
         if lib_path is None:
@@ -739,6 +748,48 @@ class Aura:
         ]
         self._lib.aura_rob_astar_2d.restype = ctypes.c_int
 
+
+        # ---- v1.5 Pro Cross-Cutting Kernels ----
+        self._lib.aura_opt_lbfgs.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, AURA_OPT_FG_CB, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_opt_lbfgs.restype = ctypes.c_int
+
+        self._lib.aura_sig_stft_f64.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_sig_stft_f64.restype = ctypes.c_int
+
+        self._lib.aura_sig_fir_filter_f64.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_sig_fir_filter_f64.restype = ctypes.c_int
+
+        self._lib.aura_rob_voxel_downsample_3d.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_double, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_voxel_downsample_3d.restype = ctypes.c_int
+
+        self._lib.aura_rob_rrt_star_2d.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_uint64,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_rrt_star_2d.restype = ctypes.c_int
+
+        self._lib.aura_crypto_sha256_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_sha256_batch.restype = ctypes.c_int
+
+        self._lib.aura_crypto_merkle_root_sha256.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_merkle_root_sha256.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -805,6 +856,10 @@ class Aura:
                 self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_rob_plan_safety_speed.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
                 self._ctrl.aura_ctrl_rob_plan_safety_speed.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_opt_lbfgs_converged.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_opt_lbfgs_converged.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_rrt_step.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_rob_rrt_step.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
 
@@ -2143,3 +2198,89 @@ class Aura:
 
     def ctrl_rob_plan_safety_speed(self, min_obs_dist: float, max_speed: float, stop_dist: float = 0.5) -> float:
         return float(self._ctrl.aura_ctrl_rob_plan_safety_speed(float(min_obs_dist), float(max_speed), float(stop_dist)))
+
+
+    # -------- v1.5 Pro Cross-Cutting Wrappers --------
+
+    def opt_lbfgs(self, x0, fg_fn, m_history: int = 10, max_iter: int = 200, grad_tol: float = 1e-8):
+        import numpy as np
+        x = np.ascontiguousarray(x0, dtype=np.float64).copy()
+        n = len(x)
+
+        @AURA_OPT_FG_CB
+        def _cb(dim, x_ptr, g_ptr, _ud):
+            x_np = np.ctypeslib.as_array(x_ptr, shape=(dim,))
+            fval, g_np = fg_fn(x_np)
+            g_arr = np.ctypeslib.as_array(g_ptr, shape=(dim,))
+            g_arr[:] = g_np
+            return float(fval)
+
+        fv = ctypes.c_double(0.0)
+        it = ctypes.c_int(0)
+        self._lib.aura_opt_lbfgs(n, x.ctypes.data, _cb, None, int(m_history), int(max_iter), float(grad_tol), ctypes.byref(fv), ctypes.byref(it))
+        return x, fv.value, it.value
+
+    def sig_stft(self, signal, n_fft: int = 256, hop_len: int = 128):
+        import numpy as np
+        s = np.ascontiguousarray(signal, dtype=np.float64)
+        nf = (1 + (len(s) - n_fft) // hop_len) if len(s) >= n_fft else 0
+        nb = n_fft // 2 + 1
+        re = np.zeros((nf, nb), dtype=np.float64)
+        im = np.zeros((nf, nb), dtype=np.float64)
+        out_nf = ctypes.c_int(0)
+        self._lib.aura_sig_stft_f64(s.ctypes.data, len(s), int(n_fft), int(hop_len), re.ctypes.data, im.ctypes.data, ctypes.byref(out_nf))
+        return re + 1j * im
+
+    def sig_fir_filter(self, signal, taps):
+        import numpy as np
+        s = np.ascontiguousarray(signal, dtype=np.float64)
+        t = np.ascontiguousarray(taps, dtype=np.float64)
+        out = np.zeros_like(s)
+        self._lib.aura_sig_fir_filter_f64(s.ctypes.data, len(s), t.ctypes.data, len(t), out.ctypes.data)
+        return out
+
+    def rob_voxel_downsample_3d(self, pts, voxel_size: float, max_out: int = 0):
+        import numpy as np
+        p = np.ascontiguousarray(pts, dtype=np.float64)
+        cap = max_out if max_out > 0 else len(p)
+        out = np.zeros((cap, 3), dtype=np.float64)
+        on = ctypes.c_int(0)
+        self._lib.aura_rob_voxel_downsample_3d(len(p), p.ctypes.data, float(voxel_size), cap, out.ctypes.data, ctypes.byref(on))
+        return out[:on.value].copy()
+
+    def rob_rrt_star_2d(self, occ_grid, sx, sy, gx, gy, step_size=4.0, rewire_radius=10.0, max_iters=1500, seed=42):
+        import numpy as np
+        occ = np.ascontiguousarray(occ_grid, dtype=np.uint8)
+        h, w = occ.shape
+        buf = np.zeros((max_iters + 2, 2), dtype=np.float64)
+        plen = ctypes.c_int(0)
+        cost = ctypes.c_double(0.0)
+        self._lib.aura_rob_rrt_star_2d(
+            w, h, occ.ctypes.data, float(sx), float(sy), float(gx), float(gy),
+            float(step_size), float(rewire_radius), int(max_iters), int(seed),
+            max_iters + 2, buf.ctypes.data, ctypes.byref(plen), ctypes.byref(cost),
+        )
+        return buf[:plen.value].copy(), cost.value
+
+    def crypto_sha256_batch(self, msgs):
+        import numpy as np
+        n = len(msgs)
+        b_list = [m.encode("utf-8") if isinstance(m, str) else m for m in msgs]
+        ptrs = (ctypes.c_char_p * n)(*b_list)
+        lens = np.array([len(b) for b in b_list], dtype=np.int32)
+        out = np.zeros((n, 32), dtype=np.uint8)
+        self._lib.aura_crypto_sha256_batch(n, ptrs, lens.ctypes.data, out.ctypes.data)
+        return out
+
+    def crypto_merkle_root_sha256(self, leaf_hashes):
+        import numpy as np
+        lh = np.ascontiguousarray(leaf_hashes, dtype=np.uint8)
+        root = np.zeros(32, dtype=np.uint8)
+        self._lib.aura_crypto_merkle_root_sha256(len(lh), lh.ctypes.data, root.ctypes.data)
+        return root
+
+    def ctrl_opt_lbfgs_converged(self, grad_norm: float, tol: float, it: int, max_iter: int) -> bool:
+        return bool(self._ctrl.aura_ctrl_opt_lbfgs_converged(float(grad_norm), float(tol), int(it), int(max_iter)))
+
+    def ctrl_rob_rrt_step(self, map_diag: float) -> float:
+        return float(self._ctrl.aura_ctrl_rob_rrt_step(float(map_diag)))

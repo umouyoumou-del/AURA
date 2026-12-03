@@ -1,80 +1,35 @@
-# AURA — Aether Unified Runtime Architecture (v0.3.0)
+# AURA — Aether Unified Runtime Architecture (v1.5.0)
 
-**AURA** 是面向 **Aether** 生态与大模型推理（如 DeepInfer-ECS）的**全指令集通用极致性能 CPU 算子库**。
+**AURA** is a zero-external-dependency, multi-ISA (AVX-512 / AVX2 / SSE / NEON / SVE / RVV / LSX), OpenMP-parallel C99/C++17 compute engine paired with an **Aether (`init.ae`) CPU Control Plane** (`libaura_ctrl.so`) and NumPy-friendly Python bindings (`python/aura.py`).
 
-- **可直接作为 Aether 第三方库安装导入**：根目录提供纯 Aether 标准模块 `init.ae`，支持 `aether install` 后直接 `import AURA` / `import aura`。
-- **v0.3 核心能力**：
-  - **自适应混合 FP32 GEMM**：高核数小 M 场景（如 36 核 `M < 256`）走零同步 4×4 内积微核保持 **314+ GFLOPS**；AVX/AVX2/AVX-512 走可复用缓冲 BLIS 外积打包微核（`6×32` / `6×16` / `4×8`）。
-  - **AVX-512 VNNI (`vpdpbusd`) 纯 INT8 点积 Q8_0 GEMV**：双块 512-bit 一次计算 + 零内层水平规约，单核/双核吞吐超过 FP32 路线。
-  - **零临时缓冲寄存器内融合 Q4_K & Q8_0 GEMV + Fused MoE SwiGLU (`aura_moe_swiglu_q4_k`)**。
-  - **CPU FlashAttention / GQA 算子 (`aura_sdpa_f32`)**：Online Softmax 流式计算，`O(head_dim)` 栈内存，原生支持 Causal Mask 与 GQA Head 共享，与标量参考误差 `0.000000`。
-  - **SIMD 向量化 `fast_exp`** 驱动 Softmax、SiLU*Up、RMSNorm。
-- **一份二进制通吃绝大多数 CPU 指令集**：
-  - **x86_64**：`AVX-512 VNNI > AVX-512F > AVX2+FMA > AVX > SSE4.2 > SSE2`
-  - **ARM64**：`SVE > NEON`（Apple Silicon / Graviton / 鲲鹏 / 飞腾 / 骁龙）
-  - **RISC-V 64**：`RVV 1.0` | **LoongArch64**：`LSX` | **通用兜底**：4×4 分块 OpenMP 标量
+The entire compiled `libaura.so` covering all 12 domain suites is **~732 KB** with zero third-party runtime dependencies.
 
-## 1. 在 Aether 中安装与导入
+## Architecture: Data Plane + Control Plane
 
-```bash
-aether install https://github.com/umouyoumou-del/AURA --as aura
-```
+- **Data Plane (`libaura.so`, `include/aura.h`)**: High-throughput FP32/FP64/INT64/256-bit compute kernels exposed over a clean C99 ABI.
+- **CPU Control Plane (`init.ae` → `libaura_ctrl.so`)**: Authored in Aether (`1.5.0-init.ae`) and compiled via `ctrl_bridge` into a C-ABI shared library handling speculative drafting, adaptive solver stopping, grid/window planning, risk circuit breakers, and routing decisions.
 
-```python
-import aura
-import tensor
+## Domain Modules (v0.3 → v1.5)
 
-print(aura.info())
-x = tensor.randn(4, 64)
-w = tensor.randn(32, 64)
-xn = aura.rmsnorm(x, tensor.ones(64))
-y = aura.LinearQ8(w).forward(xn)
-probs = aura.softmax(y, -1)
-```
+| Version | Module | Core Capabilities |
+| --- | --- | --- |
+| **v0.3** | **LLM & Control Plane** | Multi-ISA GEMM/GEMV (`F32`/`Q8_0`), RMSNorm, SiLU-Mul, Softmax, SDPA, N-gram drafting, Loop MoE halting, DSpark varlen, SWA replay |
+| **v0.4** | **Scientific Computing** | FP64 DGEMM, LU/Cholesky/QR/LstSq/Eigh/SVD, 1D/2D/3D FFT, CSR SpMV/PCG/GMRES, RK45 ODE, Gauss-Kronrod G7-K15, Neumaier/Welford stats |
+| **v0.5** | **Physics Foundations** | 3D LJ+Coulomb Cell-List MD + Velocity-Verlet, 2D NS Cavity + 1D Euler HLLC, 2D CST & 3D TET4 FEA, 2D/3D 8th-order Acoustic RTM |
+| **v0.6** | **Industrial HPC** | 3D Smooth PME + Bonded (Bond/Angle/Dihedral) + SHAKE + Nose-Hoover NPT; 2D Euler WENO5-RK3-HLLC & 3D NS+IBM; 3D HEX8 Elasticity/Modal & 2D J2 Elastoplasticity; 2D Elastic Staggered-Grid CPML & 2D Acoustic FWI Adjoint |
+| **v0.7** | **Genomics & CT/MRI** | Gotoh Affine-Gap Smith-Waterman, FM-Index (SA/BWT) Seed-and-Extend, GATK Pair-HMM; CT Radon/FBP/SART+TV; CS-MRI FISTA+TV & Multi-Coil CG-SENSE |
+| **v0.8** | **Rendering (OptiX-style)** | SAH-BVH Monte Carlo PBR Path Tracer + G-Buffer AOVs, Edge-Stopping À-Trous Wavelet Denoiser, 3D Heterogeneous Volume Rendering (Beer-Lambert Ray-March & Woodcock Delta Tracking) |
+| **v0.9** | **Quantitative Finance** | Exact BSM & Antithetic MC Pricer (European/Asian/Barrier/Heston + CRN Greeks), Correlated Cholesky Portfolio VaR/CVaR + Component VaR, Microstructure Backtester |
+| **v1.0** | **RAPIDS / Vector / Graph** | Parallel Prefix Scan, LSD Radix Sort, Parallel Hash GroupBy; Exact Flat, FAISS IVF-Flat & CAGRA Graph ANN; cuGraph PageRank, BFS, SSSP Dijkstra & Multi-Level Louvain |
+| **v1.1** | **zkSNARK Proving** | Goldilocks 64-bit Field ($p=2^{64}-2^{32}+1$) NTT/INTT & Poly Mul, BN254 G1 256-bit CIOS Montgomery Pippenger MSM |
+| **v1.2** | **Real-Time Video** | Lanczos-3 + FSR-style RCAS Super-Resolution, Bilateral & NLM Denoising, 2D FFT Phase-Correlation Video Stabilization, ACES/Gaussian/Unsharp/Sobel Filters |
+| **v1.3** | **DOCA / 5G PHY / Routing** | Batch Eth/IPv4/L4 Parser + RFC 1071 Checksum + RSS Toeplitz + CRC32C + Aho-Corasick DPI; 5G NR OFDM/QAM + 4×4 MIMO MMSE + QC-LDPC Min-Sum; 16-8-8 Multibit Trie IPv4 LPM |
+| **v1.4** | **Robotics & Auton. Driving** | SE(2) Levenberg-Marquardt Pose-Graph SLAM, 3D Kabsch-SVD ICP, IMU+GPS EKF Sensor Fusion, 8-Connected Octile A* Planner |
+| **v1.5** | **Cross-Cutting Pro** | L-BFGS Quasi-Newton Optimizer, Hann-Windowed STFT & Parallel FIR DSP, 3D Voxel Grid Downsampler, Continuous 2D RRT*, FIPS 180-4 Batch SHA-256 & Binary Merkle Root |
 
-## 2. 编译与全指令集交叉对拍（`libaura`）
+## Build & Verify
 
 ```bash
-make test
-AURA_FORCE_ISA=avx2_fma ./bench_aura
-```
-
-## 3. AURA v0.3 实测性能（单份 `libaura.so`）
-
-### 36 核 x86_64 服务器（Proxmox VM，仅暴露 SSE4.2，无 AVX2）
-| 指令集 | 全算子最大误差 | FP32 GEMM (`128×1024×1024`) | Q8_0 GEMV (`1×2048×2048`) | Q4_K GEMV (`1×2048×2048`) | SDPA 2K |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `scalar_omp` | 0.000000 | 5.15 ms (52.1 GF) | 0.226 ms (19.7 GB/s) | 0.352 ms (6.7 GB/s) | 1.068 ms |
-| `sse2` | 0.000028 | 0.86 ms (311.8 GF) | 0.231 ms (19.3 GB/s) | 0.346 ms (6.8 GB/s) | 1.050 ms |
-| **`sse42`** | **0.000028** | **0.85 ms (314.2 GF)** | **0.076 ms (58.8 GB/s)** | **0.125 ms (18.9 GB/s)** | **1.015 ms** |
-
-### 2 核 AVX-512 VNNI 宿主
-| 指令集 | 全算子最大误差 | FP32 GEMM (`128×1024×1024`) | Q8_0 GEMV (`1×2048×2048`) | Q4_K GEMV (`1×2048×2048`) | SDPA 2K |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `scalar_omp` | 0.000000 | 18.30 ms (14.7 GF) | 1.058 ms (4.2 GB/s) | 1.409 ms (1.7 GB/s) | 3.839 ms |
-| `sse42` | 0.000024 | 5.88 ms (45.6 GF) | 0.335 ms (13.3 GB/s) | 0.470 ms (5.0 GB/s) | 3.800 ms |
-| `avx2_fma` | 0.000022 | 3.14 ms (85.4 GF) | 0.233 ms (19.2 GB/s) | **0.335 ms (7.0 GB/s)** | **3.523 ms** |
-| `avx512f` | 0.000022 | 2.82 ms (95.2 GF) | 0.233 ms (19.1 GB/s) | 0.372 ms (6.3 GB/s) | 3.768 ms |
-| **`avx512_vnni`** | **0.000022** | **2.81 ms (95.6 GF)** | **0.215 ms (20.7 GB/s)** | 0.372 ms (6.3 GB/s) | 4.618 ms |
-
-## Scientific Computing & HPC Physics Kernels (v0.4 – v0.5)
-
-`libaura.so` (~224 KB, zero external dependencies) now includes full FP64 scientific computing and physical simulation engines:
-
-- **v0.4 FP64 Scientific Core (`src/aura_sci.cpp`)**:
-  - Multi-ISA tiled `aura_dgemm` (AVX-512F 4×16, AVX2+FMA 4×8, SSE2/NEON 4×4, OpenMP scalar)
-  - Dense LAPACK: `aura_dlu_solve`, `aura_dcholesky`, `aura_dcholesky_solve`, `aura_dqr`, `aura_dlstsq`, `aura_deigh_sym`, `aura_dsvd`
-  - Spectral: arbitrary-length `aura_fft_1d_f64` (Radix-2 + Bluestein), `aura_rfft_1d_f64`, OpenMP `aura_fft_2d_f64`
-  - Sparse CSR & Krylov: `aura_spmv_csr_f64`, Jacobi-preconditioned `aura_cg_csr_f64`, restarted `aura_gmres_csr_f64`
-  - Calculus & Stats: Dormand-Prince `aura_rk45_solve`, Gauss-Kronrod G7-K15 `aura_quad_gl`, Neumaier/Welford `aura_stats_f64`
-- **v0.5 Physics & HPC Kernels (`src/aura_physics.cpp`)**:
-  - **MD**: 3D Cell-List shifted Lennard-Jones + shifted-force Coulomb (`aura_md_lj_coulomb_forces`) & Velocity-Verlet + Berendsen thermostat (`aura_md_verlet_step`)
-  - **CFD**: 2D incompressible Navier-Stokes projection (`aura_cfd_ns2d_step`) & 1D compressible Euler HLLC+MUSCL (`aura_cfd_euler1d_hllc_step`)
-  - **FEA**: 2D CST plane-stress/strain (`aura_fea_solve_2d_tri`) & 3D TET4 elasticity (`aura_fea_solve_3d_tet4`) via CSR assembly + `aura_cg_csr_f64`
-  - **Seismic Imaging**: 2D/3D 8th-order acoustic wave propagators (`aura_seismic_acoustic2d_step`, `aura_seismic_acoustic3d_step`) & RTM cross-correlation imaging (`aura_seismic_rtm_correlate`)
-
-```bash
-make
-python3 tests/test_sci.py
-python3 tests/test_physics.py
+make -B          # Zero-warning build of libaura.so and bench_aura
+make test-all    # Run all 13 quantitative verification suites (v0.4 -> v1.5 + init.ae)
 ```
