@@ -299,3 +299,26 @@ func aura_ctrl_net_rss_queue(rssHash C.int, nQueues C.int) C.int {
 func aura_ctrl_route_ecmp_select(flowHash C.int, nPaths C.int) C.int {
 	return C.int(ctrl_route_ecmp_select(int(flowHash), int(nPaths)))
 }
+
+// ---- v1.4 Robotics Control Plane ----
+
+//export aura_ctrl_rob_icp_converged
+func aura_ctrl_rob_icp_converged(prevRmse C.double, curRmse C.double, tol C.double, iterIdx C.int, maxIter C.int) C.int {
+	if ctrl_rob_icp_converged(float64(prevRmse), float64(curRmse), float64(tol), int(iterIdx), int(maxIter)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_rob_ekf_mahalanobis_gate
+func aura_ctrl_rob_ekf_mahalanobis_gate(innovSq C.double, chi2Thresh C.double) C.int {
+	if ctrl_rob_ekf_mahalanobis_gate(float64(innovSq), float64(chi2Thresh)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_rob_plan_safety_speed
+func aura_ctrl_rob_plan_safety_speed(minObsDist C.double, maxSpeed C.double, stopDist C.double) C.double {
+	return C.double(ctrl_rob_plan_safety_speed(float64(minObsDist), float64(maxSpeed), float64(stopDist)))
+}

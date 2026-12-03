@@ -120,6 +120,18 @@ class AuraNetPktMeta(ctypes.Structure):
         ("crc32c", ctypes.c_uint32),
     ]
 
+
+class AuraRobEdge2D(ctypes.Structure):
+    _fields_ = [
+        ("i", ctypes.c_int32),
+        ("j", ctypes.c_int32),
+        ("dx", ctypes.c_double),
+        ("dy", ctypes.c_double),
+        ("dtheta", ctypes.c_double),
+        ("info_xy", ctypes.c_double),
+        ("info_theta", ctypes.c_double),
+    ]
+
 class Aura:
     def __init__(self, lib_path: str | Path | None = None) -> None:
         if lib_path is None:
@@ -698,6 +710,35 @@ class Aura:
         ]
         self._lib.aura_route_lpm_ipv4_batch.restype = ctypes.c_int
 
+
+        # ---- v1.4 Robotics Kernels (SLAM, 3D ICP, EKF Fusion, A* Plan) ----
+        self._lib.aura_rob_slam_posegraph_2d.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_slam_posegraph_2d.restype = ctypes.c_int
+
+        self._lib.aura_rob_icp_3d.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_icp_3d.restype = ctypes.c_int
+
+        self._lib.aura_rob_ekf_fuse_2d.argtypes = [
+            ctypes.c_int, ctypes.c_double, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_ekf_fuse_2d.restype = ctypes.c_int
+
+        self._lib.aura_rob_astar_2d.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_astar_2d.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -758,6 +799,12 @@ class Aura:
                 self._ctrl.aura_ctrl_net_rss_queue.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_route_ecmp_select.argtypes = [ctypes.c_int, ctypes.c_int]
                 self._ctrl.aura_ctrl_route_ecmp_select.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_icp_converged.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_rob_icp_converged.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_plan_safety_speed.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_rob_plan_safety_speed.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
 
@@ -2022,3 +2069,77 @@ class Aura:
 
     def ctrl_route_ecmp_select(self, flow_hash: int, n_paths: int) -> int:
         return int(self._ctrl.aura_ctrl_route_ecmp_select(int(flow_hash & 0x7FFFFFFF), int(n_paths)))
+
+
+    # -------- v1.4 Robotics Wrappers (SLAM, 3D ICP, EKF Fusion, A* Plan) --------
+
+    def rob_slam_posegraph_2d(self, init_poses, edges, max_iter: int = 30, tol: float = 1e-9):
+        import numpy as np
+        poses = np.ascontiguousarray(init_poses.copy(), dtype=np.float64)
+        e_arr = (AuraRobEdge2D * len(edges))()
+        for idx, (i, j, dx, dy, dt, wxy, wt) in enumerate(edges):
+            e_arr[idx].i = int(i); e_arr[idx].j = int(j)
+            e_arr[idx].dx = float(dx); e_arr[idx].dy = float(dy); e_arr[idx].dtheta = float(dt)
+            e_arr[idx].info_xy = float(wxy); e_arr[idx].info_theta = float(wt)
+        c0, c1 = ctypes.c_double(0.0), ctypes.c_double(0.0)
+        it = ctypes.c_int(0)
+        self._lib.aura_rob_slam_posegraph_2d(
+            len(poses), poses.ctypes.data, len(edges), ctypes.byref(e_arr),
+            int(max_iter), float(tol), ctypes.byref(c0), ctypes.byref(c1), ctypes.byref(it),
+        )
+        return poses, {"init_chi2": c0.value, "final_chi2": c1.value, "iters": it.value}
+
+    def rob_icp_3d(self, src_pts, dst_pts, max_iter: int = 50, tol: float = 1e-8, max_corr_dist: float = 0.0):
+        import numpy as np
+        s = np.ascontiguousarray(src_pts, dtype=np.float64)
+        d = np.ascontiguousarray(dst_pts, dtype=np.float64)
+        R = np.zeros((3, 3), dtype=np.float64)
+        t = np.zeros(3, dtype=np.float64)
+        rmse = ctypes.c_double(0.0)
+        it = ctypes.c_int(0)
+        self._lib.aura_rob_icp_3d(
+            len(s), s.ctypes.data, len(d), d.ctypes.data,
+            int(max_iter), float(tol), float(max_corr_dist),
+            R.ctypes.data, t.ctypes.data, ctypes.byref(rmse), ctypes.byref(it),
+        )
+        return R, t, rmse.value, it.value
+
+    def rob_ekf_fuse_2d(self, dt, init_state, imu_accel, imu_yawrate,
+                        gps_xy=None, gps_valid=None, q_accel=0.2, q_yawrate=0.01, r_gps=2.0):
+        import numpy as np
+        s0 = np.ascontiguousarray(init_state, dtype=np.float64)
+        ia = np.ascontiguousarray(imu_accel, dtype=np.float64)
+        iw = np.ascontiguousarray(imu_yawrate, dtype=np.float64)
+        gxy = np.ascontiguousarray(gps_xy, dtype=np.float64) if gps_xy is not None else None
+        gv = np.ascontiguousarray(gps_valid, dtype=np.uint8) if gps_valid is not None else None
+        out = np.zeros((len(ia), 4), dtype=np.float64)
+        self._lib.aura_rob_ekf_fuse_2d(
+            len(ia), float(dt), s0.ctypes.data, ia.ctypes.data, iw.ctypes.data,
+            gxy.ctypes.data if gxy is not None else None,
+            gv.ctypes.data if gv is not None else None,
+            float(q_accel), float(q_yawrate), float(r_gps), out.ctypes.data,
+        )
+        return out
+
+    def rob_astar_2d(self, occ_grid, sx: int, sy: int, gx: int, gy: int):
+        import numpy as np
+        occ = np.ascontiguousarray(occ_grid, dtype=np.uint8)
+        h, w = occ.shape
+        max_len = w * h
+        buf = np.zeros((max_len, 2), dtype=np.int32)
+        plen = ctypes.c_int(0)
+        cost = ctypes.c_double(0.0)
+        self._lib.aura_rob_astar_2d(
+            w, h, occ.ctypes.data, int(sx), int(sy), int(gx), int(gy),
+            max_len, buf.ctypes.data, ctypes.byref(plen), ctypes.byref(cost),
+        )
+        return buf[:plen.value].copy(), cost.value
+
+    def ctrl_rob_icp_converged(self, prev_rmse: float, cur_rmse: float, tol: float, it: int, max_iter: int) -> bool:
+        return bool(self._ctrl.aura_ctrl_rob_icp_converged(float(prev_rmse), float(cur_rmse), float(tol), int(it), int(max_iter)))
+
+    def ctrl_rob_ekf_mahalanobis_gate(self, innov_sq: float, chi2_thresh: float = 9.21) -> bool:
+        return bool(self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate(float(innov_sq), float(chi2_thresh)))
+
+    def ctrl_rob_plan_safety_speed(self, min_obs_dist: float, max_speed: float, stop_dist: float = 0.5) -> float:
+        return float(self._ctrl.aura_ctrl_rob_plan_safety_speed(float(min_obs_dist), float(max_speed), float(stop_dist)))

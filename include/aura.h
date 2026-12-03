@@ -1107,6 +1107,66 @@ AURA_API int aura_route_lpm_ipv4_batch(
     const uint32_t* lookup_ips,
     int32_t* out_nexthops);
 
+
+/* ============================================================================
+ * AURA v1.4 Robotics & Autonomous Driving (SLAM, 3D ICP, EKF Fusion, A* Plan)
+ * ============================================================================ */
+
+typedef struct {
+    int32_t i;
+    int32_t j;
+    double  dx;
+    double  dy;
+    double  dtheta;
+    double  info_xy;
+    double  info_theta;
+} aura_rob_edge2d_t;
+
+AURA_API int aura_rob_slam_posegraph_2d(
+    int n_poses,
+    double* poses,
+    int n_edges,
+    const aura_rob_edge2d_t* edges,
+    int max_iter,
+    double tol,
+    double* out_init_chi2,
+    double* out_final_chi2,
+    int* out_iters);
+
+AURA_API int aura_rob_icp_3d(
+    int n_src, const double* src_pts,
+    int n_dst, const double* dst_pts,
+    int max_iter,
+    double tol,
+    double max_corr_dist,
+    double out_R[9],
+    double out_t[3],
+    double* out_rmse,
+    int* out_iters);
+
+AURA_API int aura_rob_ekf_fuse_2d(
+    int n_steps,
+    double dt,
+    const double init_state[4],
+    const double* imu_accel,
+    const double* imu_yawrate,
+    const double* gps_xy,
+    const uint8_t* gps_valid,
+    double q_accel,
+    double q_yawrate,
+    double r_gps,
+    double* out_states);
+
+AURA_API int aura_rob_astar_2d(
+    int w, int h,
+    const uint8_t* occ_grid,
+    int sx, int sy,
+    int gx, int gy,
+    int max_path_len,
+    int32_t* out_path_xy,
+    int* out_path_len,
+    double* out_cost);
+
 #ifdef __cplusplus
 }
 #endif

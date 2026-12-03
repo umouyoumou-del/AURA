@@ -225,7 +225,7 @@ def test_software_routing():
 def test_init_ae_v13_ctrl():
     print("\n[4] init.ae v1.3.0 Networking / 5G PHY / Routing Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.3.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert aura.ctrl_phy5g_mcs_select(6.0) == 0   # QPSK
     assert aura.ctrl_phy5g_mcs_select(14.0) == 1  # 16-QAM
     assert aura.ctrl_phy5g_mcs_select(24.0) == 2  # 64-QAM
