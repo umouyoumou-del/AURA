@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v0.9.0
+# AURA (Aether Unified Runtime Architecture) v1.0.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "0.9.0-init.ae"
+    return "1.0.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 0.9.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 1.0.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -339,3 +339,41 @@ def ctrl_fin_mc_paths_needed(target_se: float, pilot_std: float, min_paths: int 
     if n > max_paths:
         return max_paths
     return n
+
+# ==============================================================================
+# v1.0 CPU Control Plane — RAPIDS Scan/GroupBy, FAISS/CAGRA & cuGraph
+# ==============================================================================
+
+def ctrl_vec_route_index(n_db: int, dim: int) -> int:
+    """Route vector search engine: 0 = Flat, 1 = IVF-Flat, 2 = CAGRA Graph ANN."""
+    if n_db <= 4096:
+        return 0
+    if n_db <= 100000:
+        return 1
+    return 2
+
+def ctrl_vec_plan_nprobe(n_list: int, target_recall: float = 0.95) -> int:
+    """Choose IVF-Flat n_probe count for target recall."""
+    if n_list <= 1:
+        return 1
+    frac = 0.125
+    if target_recall >= 0.98:
+        frac = 0.25
+    elif target_recall >= 0.95:
+        frac = 0.15
+    elif target_recall < 0.85:
+        frac = 0.06
+    p = int(float(n_list) * frac + 0.5)
+    if p < 2:
+        p = 2
+    if p > n_list:
+        p = n_list
+    return p
+
+def ctrl_graph_pr_converged(l1_diff: float, tol: float, iter_idx: int, max_iter: int) -> bool:
+    """PageRank power-iteration convergence gate."""
+    if l1_diff <= tol:
+        return true
+    if iter_idx >= max_iter:
+        return true
+    return false

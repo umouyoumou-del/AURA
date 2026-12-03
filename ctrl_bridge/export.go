@@ -233,3 +233,23 @@ func aura_ctrl_fin_var_breach(curVar C.double, varLimit C.double, curDd C.double
 func aura_ctrl_fin_mc_paths_needed(targetSe C.double, pilotStd C.double, minPaths C.int, maxPaths C.int) C.int {
 	return C.int(ctrl_fin_mc_paths_needed(float64(targetSe), float64(pilotStd), int(minPaths), int(maxPaths)))
 }
+
+// ---- v1.0 RAPIDS / Vector / cuGraph Control Plane ----
+
+//export aura_ctrl_vec_route_index
+func aura_ctrl_vec_route_index(nDb C.int, dim C.int) C.int {
+	return C.int(ctrl_vec_route_index(int(nDb), int(dim)))
+}
+
+//export aura_ctrl_vec_plan_nprobe
+func aura_ctrl_vec_plan_nprobe(nList C.int, targetRecall C.double) C.int {
+	return C.int(ctrl_vec_plan_nprobe(int(nList), float64(targetRecall)))
+}
+
+//export aura_ctrl_graph_pr_converged
+func aura_ctrl_graph_pr_converged(l1Diff C.double, tol C.double, iterIdx C.int, maxIter C.int) C.int {
+	if ctrl_graph_pr_converged(float64(l1Diff), float64(tol), int(iterIdx), int(maxIter)) {
+		return 1
+	}
+	return 0
+}

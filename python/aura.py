@@ -537,6 +537,63 @@ class Aura:
         ]
         self._lib.aura_fin_backtest.restype = ctypes.c_int
 
+
+        # ---- v1.0 RAPIDS Scan/GroupBy, FAISS/CAGRA & cuGraph Kernels ----
+        self._lib.aura_df_prefix_sum_f64.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+        self._lib.aura_df_prefix_sum_f64.restype = ctypes.c_int
+
+        self._lib.aura_df_radix_sort_i64.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+        self._lib.aura_df_radix_sort_i64.restype = ctypes.c_int
+
+        self._lib.aura_df_hash_groupby_agg.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_df_hash_groupby_agg.restype = ctypes.c_int
+
+        self._lib.aura_vec_flat_topk_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vec_flat_topk_f32.restype = ctypes.c_int
+
+        self._lib.aura_vec_ivf_flat_search_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vec_ivf_flat_search_f32.restype = ctypes.c_int
+
+        self._lib.aura_vec_cagra_search_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vec_cagra_search_f32.restype = ctypes.c_int
+
+        self._lib.aura_graph_pagerank.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_pagerank.restype = ctypes.c_int
+
+        self._lib.aura_graph_bfs.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_bfs.restype = ctypes.c_int
+
+        self._lib.aura_graph_sssp_dijkstra.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_sssp_dijkstra.restype = ctypes.c_int
+
+        self._lib.aura_graph_community_lpa.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_graph_community_lpa.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -575,6 +632,12 @@ class Aura:
                 self._ctrl.aura_ctrl_fin_var_breach.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_fin_mc_paths_needed.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
                 self._ctrl.aura_ctrl_fin_mc_paths_needed.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_vec_route_index.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_vec_route_index.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_vec_plan_nprobe.argtypes = [ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_vec_plan_nprobe.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_graph_pr_converged.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_graph_pr_converged.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
 
@@ -1518,3 +1581,132 @@ class Aura:
 
     def ctrl_fin_mc_paths_needed(self, target_se: float, pilot_std: float, min_paths: int = 10000, max_paths: int = 2000000) -> int:
         return int(self._ctrl.aura_ctrl_fin_mc_paths_needed(float(target_se), float(pilot_std), int(min_paths), int(max_paths)))
+
+
+    # -------- v1.0 RAPIDS Scan/GroupBy, FAISS/CAGRA & cuGraph Wrappers --------
+
+    def df_prefix_sum(self, x, inclusive: bool = True):
+        import numpy as np
+        arr = np.ascontiguousarray(x, dtype=np.float64)
+        out = np.empty_like(arr)
+        self._lib.aura_df_prefix_sum_f64(len(arr), arr.ctypes.data, out.ctypes.data, 1 if inclusive else 0)
+        return out
+
+    def df_radix_sort(self, keys, payload=None):
+        p_ptr = payload.ctypes.data if payload is not None else None
+        self._lib.aura_df_radix_sort_i64(len(keys), keys.ctypes.data, p_ptr)
+
+    def df_hash_groupby(self, keys, vals, max_groups: int = 65536):
+        import numpy as np
+        ks = np.ascontiguousarray(keys, dtype=np.int64)
+        vs = np.ascontiguousarray(vals, dtype=np.float64)
+        ng = ctypes.c_int(0)
+        ok = np.zeros(max_groups, dtype=np.int64)
+        oc = np.zeros(max_groups, dtype=np.int64)
+        os_ = np.zeros(max_groups, dtype=np.float64)
+        omn = np.zeros(max_groups, dtype=np.float64)
+        omx = np.zeros(max_groups, dtype=np.float64)
+        self._lib.aura_df_hash_groupby_agg(
+            len(ks), ks.ctypes.data, vs.ctypes.data, int(max_groups), ctypes.byref(ng),
+            ok.ctypes.data, oc.ctypes.data, os_.ctypes.data, omn.ctypes.data, omx.ctypes.data,
+        )
+        m = min(ng.value, max_groups)
+        return {
+            "n_groups": ng.value, "keys": ok[:m], "counts": oc[:m],
+            "sums": os_[:m], "mins": omn[:m], "maxs": omx[:m],
+        }
+
+    def vec_flat_topk(self, db, queries, k: int = 10, metric: int = 0):
+        import numpy as np
+        db = np.ascontiguousarray(db, dtype=np.float32)
+        q = np.ascontiguousarray(queries, dtype=np.float32)
+        ids = np.zeros((len(q), k), dtype=np.int32)
+        dists = np.zeros((len(q), k), dtype=np.float32)
+        self._lib.aura_vec_flat_topk_f32(
+            len(db), len(q), db.shape[1], int(k), int(metric),
+            db.ctypes.data, q.ctypes.data, ids.ctypes.data, dists.ctypes.data,
+        )
+        return ids, dists
+
+    def vec_ivf_flat_search(self, db, queries, k: int = 10, metric: int = 0,
+                            n_list: int = 64, n_probe: int = 8, kmeans_iters: int = 10):
+        import numpy as np
+        db = np.ascontiguousarray(db, dtype=np.float32)
+        q = np.ascontiguousarray(queries, dtype=np.float32)
+        ids = np.zeros((len(q), k), dtype=np.int32)
+        dists = np.zeros((len(q), k), dtype=np.float32)
+        self._lib.aura_vec_ivf_flat_search_f32(
+            len(db), len(q), db.shape[1], int(k), int(metric),
+            int(n_list), int(n_probe), int(kmeans_iters),
+            db.ctypes.data, q.ctypes.data, ids.ctypes.data, dists.ctypes.data,
+        )
+        return ids, dists
+
+    def vec_cagra_search(self, db, queries, k: int = 10, metric: int = 0,
+                         graph_degree: int = 24, itopk_size: int = 64, max_iters: int = 64):
+        import numpy as np
+        db = np.ascontiguousarray(db, dtype=np.float32)
+        q = np.ascontiguousarray(queries, dtype=np.float32)
+        ids = np.zeros((len(q), k), dtype=np.int32)
+        dists = np.zeros((len(q), k), dtype=np.float32)
+        self._lib.aura_vec_cagra_search_f32(
+            len(db), len(q), db.shape[1], int(k), int(metric),
+            int(graph_degree), int(itopk_size), int(max_iters),
+            db.ctypes.data, q.ctypes.data, ids.ctypes.data, dists.ctypes.data,
+        )
+        return ids, dists
+
+    def graph_pagerank(self, n_nodes, indptr, indices, damping=0.85, tol=1e-8, max_iter=100):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        rank = np.zeros(n_nodes, dtype=np.float64)
+        it = ctypes.c_int(0)
+        self._lib.aura_graph_pagerank(
+            int(n_nodes), ip.ctypes.data, ix.ctypes.data,
+            float(damping), float(tol), int(max_iter), rank.ctypes.data, ctypes.byref(it),
+        )
+        return rank, it.value
+
+    def graph_bfs(self, n_nodes, indptr, indices, src: int = 0):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        dist = np.zeros(n_nodes, dtype=np.int32)
+        parent = np.zeros(n_nodes, dtype=np.int32)
+        self._lib.aura_graph_bfs(int(n_nodes), ip.ctypes.data, ix.ctypes.data, int(src), dist.ctypes.data, parent.ctypes.data)
+        return dist, parent
+
+    def graph_sssp(self, n_nodes, indptr, indices, weights, src: int = 0):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        ws = np.ascontiguousarray(weights, dtype=np.float64)
+        dist = np.zeros(n_nodes, dtype=np.float64)
+        parent = np.zeros(n_nodes, dtype=np.int32)
+        self._lib.aura_graph_sssp_dijkstra(
+            int(n_nodes), ip.ctypes.data, ix.ctypes.data, ws.ctypes.data, int(src), dist.ctypes.data, parent.ctypes.data,
+        )
+        return dist, parent
+
+    def graph_community(self, n_nodes, indptr, indices, weights=None, max_iter: int = 30):
+        import numpy as np
+        ip = np.ascontiguousarray(indptr, dtype=np.int32)
+        ix = np.ascontiguousarray(indices, dtype=np.int32)
+        ws = np.ascontiguousarray(weights, dtype=np.float64) if weights is not None else None
+        labels = np.zeros(n_nodes, dtype=np.int32)
+        mod = ctypes.c_double(0.0)
+        self._lib.aura_graph_community_lpa(
+            int(n_nodes), ip.ctypes.data, ix.ctypes.data, ws.ctypes.data if ws is not None else None,
+            int(max_iter), labels.ctypes.data, ctypes.byref(mod),
+        )
+        return labels, mod.value
+
+    def ctrl_vec_route_index(self, n_db: int, dim: int) -> int:
+        return int(self._ctrl.aura_ctrl_vec_route_index(int(n_db), int(dim)))
+
+    def ctrl_vec_plan_nprobe(self, n_list: int, target_recall: float = 0.95) -> int:
+        return int(self._ctrl.aura_ctrl_vec_plan_nprobe(int(n_list), float(target_recall)))
+
+    def ctrl_graph_pr_converged(self, l1_diff: float, tol: float, it: int, max_iter: int) -> bool:
+        return bool(self._ctrl.aura_ctrl_graph_pr_converged(float(l1_diff), float(tol), int(it), int(max_iter)))

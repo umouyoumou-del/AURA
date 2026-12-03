@@ -868,6 +868,99 @@ AURA_API int aura_fin_backtest(
     double* out_drawdown,
     aura_fin_bt_stats_t* out_stats);
 
+
+/* ============================================================================
+ * AURA v1.0 RAPIDS-Style Scan/GroupBy, FAISS/CAGRA Vector Search & cuGraph
+ * ============================================================================ */
+
+/* 1. Parallel Scan, Radix Sort & Hash GroupBy Aggregation */
+
+AURA_API int aura_df_prefix_sum_f64(
+    int n,
+    const double* in,
+    double* out,
+    int inclusive);
+
+AURA_API int aura_df_radix_sort_i64(
+    int n,
+    int64_t* keys,
+    int32_t* payload);
+
+AURA_API int aura_df_hash_groupby_agg(
+    int n,
+    const int64_t* keys,
+    const double* vals,
+    int max_groups,
+    int* out_n_groups,
+    int64_t* out_keys,
+    int64_t* out_counts,
+    double* out_sums,
+    double* out_mins,
+    double* out_maxs);
+
+/* 2. Vector Search: Flat Top-K, FAISS IVF-Flat, CAGRA Graph ANN (metric: 0=L2, 1=IP) */
+
+AURA_API int aura_vec_flat_topk_f32(
+    int n_db, int n_queries, int dim, int k, int metric,
+    const float* db,
+    const float* queries,
+    int32_t* out_ids,
+    float* out_dists);
+
+AURA_API int aura_vec_ivf_flat_search_f32(
+    int n_db, int n_queries, int dim, int k, int metric,
+    int n_list, int n_probe, int kmeans_iters,
+    const float* db,
+    const float* queries,
+    int32_t* out_ids,
+    float* out_dists);
+
+AURA_API int aura_vec_cagra_search_f32(
+    int n_db, int n_queries, int dim, int k, int metric,
+    int graph_degree, int itopk_size, int max_iters,
+    const float* db,
+    const float* queries,
+    int32_t* out_ids,
+    float* out_dists);
+
+/* 3. cuGraph-Style CSR Graph Analytics (PageRank, BFS, SSSP, Louvain Community) */
+
+AURA_API int aura_graph_pagerank(
+    int n_nodes,
+    const int32_t* indptr,
+    const int32_t* indices,
+    double damping,
+    double tol,
+    int max_iter,
+    double* out_rank,
+    int* out_iters);
+
+AURA_API int aura_graph_bfs(
+    int n_nodes,
+    const int32_t* indptr,
+    const int32_t* indices,
+    int src,
+    int32_t* out_dist,
+    int32_t* out_parent);
+
+AURA_API int aura_graph_sssp_dijkstra(
+    int n_nodes,
+    const int32_t* indptr,
+    const int32_t* indices,
+    const double* weights,
+    int src,
+    double* out_dist,
+    int32_t* out_parent);
+
+AURA_API int aura_graph_community_lpa(
+    int n_nodes,
+    const int32_t* indptr,
+    const int32_t* indices,
+    const double* weights,
+    int max_iter,
+    int32_t* out_labels,
+    double* out_modularity);
+
 #ifdef __cplusplus
 }
 #endif

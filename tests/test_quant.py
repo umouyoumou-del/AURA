@@ -168,7 +168,7 @@ def test_backtest():
 def test_init_ae_v09_ctrl():
     print("\n[4] init.ae v0.9.0 Quantitative Risk Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "0.9.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     # Kelly: p=0.55, b=1.5 => full Kelly = (0.55*1.5 - 0.45)/1.5 = 0.25; half-Kelly = 0.125
     k = aura.ctrl_fin_kelly_fraction(0.55, 1.5, 1.0)
     assert abs(k - 0.25) < 1e-12
