@@ -416,6 +416,198 @@ AURA_API void aura_seismic_rtm_correlate(
     double* image,
     double* illum);
 
+
+/* ============================================================================
+ * AURA v0.6 Industrial Physics & HPC Kernels (MD / CFD / FEA / Seismic)
+ * ============================================================================ */
+
+/* 1. MD Industrial: 3D FFT, 3D Smooth PME, Bonded Force Field, SHAKE, NPT */
+
+AURA_API int aura_fft_3d_f64(
+    const double* in_re, const double* in_im,
+    double* out_re, double* out_im,
+    int nx, int ny, int nz, int inverse);
+
+AURA_API int aura_md_pme_forces(
+    int n,
+    const double* pos,
+    const double* charges,
+    const double box[3],
+    double rcut,
+    double alpha,
+    int nx, int ny, int nz,
+    double coulomb_k,
+    double* forces,
+    double* out_pe_real,
+    double* out_pe_recip,
+    double* out_pe_self);
+
+AURA_API int aura_md_bonded_forces(
+    int n,
+    const double* pos,
+    const double box[3],
+    int n_bonds, const int32_t* bond_idx, const double* bond_k, const double* bond_r0,
+    int n_angles, const int32_t* angle_idx, const double* angle_k, const double* angle_t0,
+    int n_dihedrals, const int32_t* dih_idx, const double* dih_k, const int32_t* dih_n, const double* dih_delta,
+    double* forces,
+    double* out_pe_bond,
+    double* out_pe_angle,
+    double* out_pe_dih);
+
+AURA_API int aura_md_shake(
+    int n,
+    const double* pos_old,
+    double* pos_new,
+    double* vel,
+    const double* masses,
+    const double box[3],
+    int n_constraints,
+    const int32_t* pairs,
+    const double* dists,
+    double dt,
+    double tol,
+    int max_iter,
+    int* out_iters,
+    double* out_max_err);
+
+AURA_API int aura_md_npt_step(
+    int n,
+    double* pos,
+    double* vel,
+    double* forces,
+    const double* masses,
+    const double* charges,
+    double box[3],
+    double sigma,
+    double eps,
+    double rcut,
+    double coulomb_k,
+    double dt,
+    double target_temp,
+    double nh_q,
+    double* nh_xi,
+    double target_press,
+    double tau_p,
+    double compressibility,
+    aura_md_state_t* out_state);
+
+/* 2. CFD Industrial: 2D Euler WENO5-RK3-HLLC & 3D Incompressible NS + IBM */
+
+AURA_API int aura_cfd_euler2d_weno5_step(
+    int nx, int ny,
+    double dx, double dy,
+    double dt,
+    double gamma,
+    int periodic,
+    double* rho,
+    double* mom_x,
+    double* mom_y,
+    double* ener);
+
+AURA_API int aura_cfd_ns3d_ibm_step(
+    int nx, int ny, int nz,
+    double dx, double dy, double dz,
+    double dt, double nu, double rho,
+    double inflow_u,
+    const uint8_t* solid_mask,
+    double* u, double* v, double* w, double* p,
+    int poisson_iters,
+    double* out_rms_div);
+
+/* 3. FEA Industrial: 3D HEX8 Elasticity, HEX8 Modal Analysis, 2D J2 Plasticity */
+
+AURA_API int aura_fea_solve_3d_hex8(
+    int n_nodes,
+    const double* coords,
+    int n_elems,
+    const int32_t* elems,
+    double young_E,
+    double poisson_nu,
+    const double* forces,
+    int n_bc,
+    const int32_t* bc_dofs,
+    const double* bc_vals,
+    double tol,
+    int max_iter,
+    double* out_disp,
+    double* out_von_mises,
+    int* out_iters);
+
+AURA_API int aura_fea_modal_3d_hex8(
+    int n_nodes,
+    const double* coords,
+    int n_elems,
+    const int32_t* elems,
+    double young_E,
+    double poisson_nu,
+    double density,
+    int n_bc,
+    const int32_t* bc_dofs,
+    int n_modes,
+    double* out_freqs_hz,
+    double* out_modes);
+
+AURA_API int aura_fea_j2_plastic_2d_tri(
+    int n_nodes,
+    const double* coords,
+    int n_elems,
+    const int32_t* elems,
+    double young_E,
+    double poisson_nu,
+    double thickness,
+    double yield_stress,
+    double hardening_H,
+    const double* forces,
+    int n_bc,
+    const int32_t* bc_dofs,
+    const double* bc_vals,
+    int n_steps,
+    double nr_tol,
+    int max_nr_iter,
+    double* out_disp,
+    double* out_stress,
+    double* out_eq_plastic_strain,
+    int* out_total_nr_iters);
+
+/* 4. Seismic Industrial: 2D Elastic Staggered-Grid CPML & 2D Acoustic FWI Adjoint */
+
+AURA_API void aura_seismic_cpml_init(
+    int n, double dh, double dt, int n_pml,
+    double v_max, double f0, double R_coef,
+    double* b_full, double* a_full,
+    double* b_half, double* a_half);
+
+AURA_API int aura_seismic_elastic2d_cpml_step(
+    int nx, int nz,
+    double dx, double dz,
+    double dt,
+    const double* rho,
+    const double* lam,
+    const double* mu,
+    const double* bx_f, const double* ax_f,
+    const double* bx_h, const double* ax_h,
+    const double* bz_f, const double* az_f,
+    const double* bz_h, const double* az_h,
+    double* vx, double* vz,
+    double* txx, double* tzz, double* txz,
+    double* psi);
+
+AURA_API int aura_seismic_fwi2d_grad(
+    int nx, int nz,
+    double dx, double dz,
+    double dt, int nt,
+    const double* vel,
+    const double* damp,
+    int sx, int sz,
+    const double* src_wavelet,
+    int n_rec,
+    const int32_t* rx,
+    const int32_t* rz,
+    const double* obs_data,
+    double* out_syn_data,
+    double* out_grad,
+    double* out_misfit);
+
 #ifdef __cplusplus
 }
 #endif
