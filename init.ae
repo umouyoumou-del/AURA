@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.8.0-init.ae"
+    return "1.9.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -721,3 +721,46 @@ def ctrl_rob_dwa_sim_time(cur_speed: float, min_obs_dist: float) -> float:
     if t > 3.0:
         t = 3.0
     return t
+
+# ==============================================================================
+# v1.9.0 NPU Heterogeneous Control Plane — Roofline Offload, SRAM Tiling & Quant
+# ==============================================================================
+
+def ctrl_npu_should_offload(flops: float, transfer_bytes: float, npu_tops: float, link_gbps: float) -> bool:
+    """Roofline + launch-latency cost model deciding NPU offload vs CPU execution."""
+    if npu_tops <= 0.0 or link_gbps <= 0.0:
+        return false
+    if flops < 200000.0:
+        return false
+    launch_sec = 0.000015
+    tx_sec = transfer_bytes / (link_gbps * 1000000000.0)
+    npu_sec = launch_sec + tx_sec + flops / (npu_tops * 1000000000000.0)
+    cpu_sec = flops / 150000000000.0
+    return npu_sec < cpu_sec
+
+def ctrl_npu_sram_tile_m(m: int, k: int, n_tile: int, sram_bytes: int, elem_bytes: int) -> int:
+    """Compute double-buffered on-chip SRAM (UB / VTCM / L1) tile M dimension."""
+    if sram_bytes <= 0 or elem_bytes <= 0 or k <= 0:
+        return 16
+    usable_elems = int(sram_bytes / (2 * elem_bytes))
+    b_elems = k * n_tile
+    if usable_elems <= b_elems + 16 * (k + n_tile):
+        return 16
+    rem = usable_elems - b_elems
+    tm = int(rem / (k + n_tile))
+    tm = int(tm / 16) * 16
+    if tm < 16:
+        tm = 16
+    if tm > m:
+        tm = m
+    return tm
+
+def ctrl_npu_quant_bits(snr_target_db: float, is_attention_sink: bool) -> int:
+    """Select NPU mixed-precision bit-width: 16 (FP16), 8 (W8A8 INT8), or 4 (W4A8)."""
+    if is_attention_sink:
+        return 16
+    if snr_target_db >= 38.0:
+        return 16
+    if snr_target_db >= 20.0:
+        return 8
+    return 4

@@ -65,3 +65,8 @@ make test-all    # Run all 13 quantitative verification suites (v0.4 -> v1.5 + i
 - **5G NR PHY**: `aura_phy5g_polar_encode` & `aura_phy5g_polar_decode_sc` (Arikan Polar encoder + LLR Successive Cancellation decoder).
 - **Robotics Local Planning**: `aura_rob_dwa_plan_2d` (Fox Dynamic Window Approach reactive planner with kinematic stopping-distance admissibility & forward-ray clearance).
 - **Unified `init.ae` Control Plane (`1.8.0-init.ae`)**: **56** exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`).
+
+### v1.9.0 Pluggable NPU Hardware Abstraction Layer (Ascend CANN / Qualcomm QNN / Intel OpenVINO / Apple ANE / RKNN)
+- **Zero-Dependency C99 Vtable & `dlopen` Hot-Plugging**: `aura_npu_backend_t` + `aura_npu_load_plugin` loads vendor NPU shared libraries (`int aura_npu_plugin_init(aura_npu_backend_t*)`) at runtime with zero compile-time SDK coupling.
+- **Unified Operator & AOT Graph Offload + Seamless CPU Fallback**: `aura_npu_dispatch_matmul_f32`, `aura_npu_dispatch_matmul_int8` (W8A8 systolic Cube), `aura_npu_dispatch_flash_attn_f32`, `aura_npu_dispatch_moe_topk_f32`, and `aura_npu_run_compiled_graph` (`.om` / `.dlc` / `.rknn` AOT subgraphs); automatically falls back to AURA CPU AVX-512 whenever an op or unaligned tensor shape is unsupported.
+- **`init.ae` Heterogeneous Roofline Control Plane (`1.9.0-init.ae`, 59 functions)**: `ctrl_npu_should_offload` (launch-latency + DMA bandwidth Roofline gate), `ctrl_npu_sram_tile_m` (double-buffered UB/VTCM/SRAM ping-pong tiling), and `ctrl_npu_quant_bits` (W8A8 / FP16 attention-sink mixed precision).

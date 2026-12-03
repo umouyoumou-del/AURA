@@ -121,6 +121,19 @@ class AuraNetPktMeta(ctypes.Structure):
     ]
 
 
+class AuraNpuCaps(ctypes.Structure):
+    _fields_ = [
+        ("vendor_id", ctypes.c_int32),
+        ("device_name", ctypes.c_char * 64),
+        ("sram_bytes", ctypes.c_uint64),
+        ("dram_bytes", ctypes.c_uint64),
+        ("int8_tops", ctypes.c_double),
+        ("fp16_tflops", ctypes.c_double),
+        ("link_gbps", ctypes.c_double),
+        ("supported_ops", ctypes.c_uint64),
+    ]
+
+
 class AuraRobEdge2D(ctypes.Structure):
     _fields_ = [
         ("i", ctypes.c_int32),
@@ -983,6 +996,57 @@ class Aura:
         ]
         self._lib.aura_rob_dwa_plan_2d.restype = ctypes.c_int
 
+        # v1.9.0 Pluggable NPU HAL
+        self._lib.aura_npu_register_backend.argtypes = [ctypes.c_void_p]
+        self._lib.aura_npu_register_backend.restype = ctypes.c_int
+        self._lib.aura_npu_load_plugin.argtypes = [ctypes.c_char_p]
+        self._lib.aura_npu_load_plugin.restype = ctypes.c_int
+        self._lib.aura_npu_count.argtypes = []
+        self._lib.aura_npu_count.restype = ctypes.c_int
+        self._lib.aura_npu_get_caps.argtypes = [ctypes.c_int, ctypes.POINTER(AuraNpuCaps)]
+        self._lib.aura_npu_get_caps.restype = ctypes.c_int
+        self._lib.aura_npu_set_active.argtypes = [ctypes.c_int]
+        self._lib.aura_npu_set_active.restype = ctypes.c_int
+        self._lib.aura_npu_get_active.argtypes = []
+        self._lib.aura_npu_get_active.restype = ctypes.c_int
+        self._lib.aura_npu_unregister_all.argtypes = []
+        self._lib.aura_npu_unregister_all.restype = None
+        self._lib.aura_npu_alloc.argtypes = [ctypes.c_size_t]
+        self._lib.aura_npu_alloc.restype = ctypes.c_void_p
+        self._lib.aura_npu_free.argtypes = [ctypes.c_void_p]
+        self._lib.aura_npu_free.restype = None
+        self._lib.aura_npu_dispatch_matmul_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_npu_dispatch_matmul_f32.restype = ctypes.c_int
+        self._lib.aura_npu_dispatch_matmul_int8.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float, ctypes.c_float,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_npu_dispatch_matmul_int8.restype = ctypes.c_int
+        self._lib.aura_npu_dispatch_flash_attn_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_npu_dispatch_flash_attn_f32.restype = ctypes.c_int
+        self._lib.aura_npu_dispatch_moe_topk_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_npu_dispatch_moe_topk_f32.restype = ctypes.c_int
+        self._lib.aura_npu_run_compiled_graph.argtypes = [
+            ctypes.c_char_p, ctypes.c_size_t,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_npu_run_compiled_graph.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -1089,6 +1153,12 @@ class Aura:
                 self._ctrl.aura_ctrl_phy5g_polar_rate_k.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_rob_dwa_sim_time.argtypes = [ctypes.c_double, ctypes.c_double]
                 self._ctrl.aura_ctrl_rob_dwa_sim_time.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_npu_should_offload.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_npu_should_offload.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_npu_sram_tile_m.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_npu_sram_tile_m.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_npu_quant_bits.argtypes = [ctypes.c_double, ctypes.c_int]
+                self._ctrl.aura_ctrl_npu_quant_bits.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -3324,3 +3394,178 @@ class Aura:
             float(dt), float(sim_time), ctypes.byref(bv), ctypes.byref(bw),
         )
         return bv.value, bw.value
+
+
+    # -------- v1.9.0 Pluggable NPU HAL & init.ae Roofline Offload Wrappers --------
+
+    def ctrl_npu_should_offload(self, flops: float, transfer_bytes: float, npu_tops: float, link_gbps: float) -> bool:
+        return self._record_ctrl(
+            "npu_should_offload",
+            bool(self._ctrl.aura_ctrl_npu_should_offload(float(flops), float(transfer_bytes), float(npu_tops), float(link_gbps))),
+            flops=flops, transfer_bytes=transfer_bytes,
+        )
+
+    def ctrl_npu_sram_tile_m(self, m: int, k: int, n_tile: int, sram_bytes: int, elem_bytes: int = 2) -> int:
+        return self._record_ctrl(
+            "npu_sram_tile_m",
+            int(self._ctrl.aura_ctrl_npu_sram_tile_m(int(m), int(k), int(n_tile), int(sram_bytes), int(elem_bytes))),
+            m=m, k=k, sram_bytes=sram_bytes,
+        )
+
+    def ctrl_npu_quant_bits(self, snr_target_db: float = 28.0, is_attention_sink: bool = False) -> int:
+        return self._record_ctrl(
+            "npu_quant_bits",
+            int(self._ctrl.aura_ctrl_npu_quant_bits(float(snr_target_db), 1 if is_attention_sink else 0)),
+            snr_target_db=snr_target_db, is_attention_sink=is_attention_sink,
+        )
+
+    def npu_load_plugin(self, shared_lib_path: str | Path) -> int:
+        idx = int(self._lib.aura_npu_load_plugin(str(Path(shared_lib_path).resolve()).encode("utf-8")))
+        if idx < 0:
+            raise RuntimeError(f"aura_npu_load_plugin failed with code {idx}")
+        return idx
+
+    def npu_count(self) -> int:
+        return int(self._lib.aura_npu_count())
+
+    def npu_get_active(self) -> int:
+        return int(self._lib.aura_npu_get_active())
+
+    def npu_set_active(self, backend_idx: int) -> None:
+        rc = self._lib.aura_npu_set_active(int(backend_idx))
+        if rc != 0:
+            raise RuntimeError(f"aura_npu_set_active failed with code {rc}")
+
+    def npu_unregister_all(self) -> None:
+        self._lib.aura_npu_unregister_all()
+
+    def npu_get_caps(self, backend_idx: int | None = None) -> dict[str, Any] | None:
+        if backend_idx is None:
+            backend_idx = self.npu_get_active()
+        if backend_idx < 0:
+            return None
+        caps = AuraNpuCaps()
+        if self._lib.aura_npu_get_caps(int(backend_idx), ctypes.byref(caps)) != 0:
+            return None
+        return {
+            "vendor_id": int(caps.vendor_id),
+            "device_name": caps.device_name.decode("utf-8", errors="replace"),
+            "sram_bytes": int(caps.sram_bytes),
+            "dram_bytes": int(caps.dram_bytes),
+            "int8_tops": float(caps.int8_tops),
+            "fp16_tflops": float(caps.fp16_tflops),
+            "link_gbps": float(caps.link_gbps),
+            "supported_ops": int(caps.supported_ops),
+        }
+
+    def _npu_auto_prefer(self, flops: float, tx_bytes: float, use_int8: bool = False) -> bool:
+        caps = self.npu_get_caps()
+        if caps is None:
+            return False
+        tops = caps["int8_tops"] if use_int8 else caps["fp16_tflops"]
+        if self._ctrl is not None:
+            return self.ctrl_npu_should_offload(flops, tx_bytes, max(tops, 1.0), max(caps["link_gbps"], 1.0))
+        return flops >= 200000.0
+
+    def npu_matmul_f32(self, A, B, prefer_npu: bool | None = None):
+        import numpy as np
+        Aa = np.ascontiguousarray(A, dtype=np.float32)
+        Ba = np.ascontiguousarray(B, dtype=np.float32)
+        M, K = Aa.shape
+        K2, N = Ba.shape
+        assert K == K2
+        if prefer_npu is None:
+            flops = 2.0 * M * N * K
+            tx = 4.0 * (M * K + K * N + M * N)
+            prefer_npu = self._npu_auto_prefer(flops, tx, use_int8=False)
+            caps = self.npu_get_caps()
+            if prefer_npu and caps is not None and self._ctrl is not None:
+                self.ctrl_npu_sram_tile_m(M, K, min(N, 64), min(caps["sram_bytes"], 1 << 24), 4)
+        C = np.zeros((M, N), dtype=np.float32)
+        used = ctypes.c_int(0)
+        self._lib.aura_npu_dispatch_matmul_f32(M, N, K, Aa.ctypes.data, Ba.ctypes.data, C.ctypes.data, 1 if prefer_npu else 0, ctypes.byref(used))
+        return C, bool(used.value)
+
+    def npu_matmul_int8(self, A_i8, B_i8, scale_a: float = 1.0, scale_b: float = 1.0, prefer_npu: bool | None = None):
+        import numpy as np
+        Aa = np.ascontiguousarray(A_i8, dtype=np.int8)
+        Ba = np.ascontiguousarray(B_i8, dtype=np.int8)
+        M, K = Aa.shape
+        K2, N = Ba.shape
+        assert K == K2
+        if prefer_npu is None:
+            flops = 2.0 * M * N * K
+            tx = float(M * K + K * N) + 4.0 * M * N
+            prefer_npu = self._npu_auto_prefer(flops, tx, use_int8=True)
+            if self._ctrl is not None:
+                self.ctrl_npu_quant_bits(28.0, False)
+        out = np.zeros((M, N), dtype=np.float32)
+        used = ctypes.c_int(0)
+        self._lib.aura_npu_dispatch_matmul_int8(
+            M, N, K, Aa.ctypes.data, Ba.ctypes.data, float(scale_a), float(scale_b),
+            out.ctypes.data, 1 if prefer_npu else 0, ctypes.byref(used),
+        )
+        return out, bool(used.value)
+
+    def npu_flash_attn(self, Q, K, V, is_causal: bool = True, scale: float = 0.0, prefer_npu: bool | None = None):
+        import numpy as np
+        Qa = np.ascontiguousarray(Q, dtype=np.float32)
+        Ka = np.ascontiguousarray(K, dtype=np.float32)
+        Va = np.ascontiguousarray(V, dtype=np.float32)
+        B, H, Sq, D = Qa.shape
+        _, H_kv, Skv, _ = Ka.shape
+        tile = self.ctrl_llm_flash_tile_size(max(Sq, Skv), D) if self._ctrl is not None else 32
+        if prefer_npu is None:
+            flops = 4.0 * B * H * Sq * Skv * D
+            tx = 4.0 * (Qa.size + Ka.size + Va.size + Qa.size)
+            prefer_npu = self._npu_auto_prefer(flops, tx, use_int8=False)
+        out = np.zeros_like(Qa)
+        used = ctypes.c_int(0)
+        self._lib.aura_npu_dispatch_flash_attn_f32(
+            B, H, H_kv, Sq, Skv, D, Qa.ctypes.data, Ka.ctypes.data, Va.ctypes.data,
+            1 if is_causal else 0, float(scale), int(tile), out.ctypes.data,
+            1 if prefer_npu else 0, ctypes.byref(used),
+        )
+        return out, bool(used.value)
+
+    def npu_moe_topk_dispatch(self, x, router_w, w_gate, w_up, w_down, top_k: int = 2, prefer_npu: bool | None = None):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        rw = np.ascontiguousarray(router_w, dtype=np.float32)
+        wg = np.ascontiguousarray(w_gate, dtype=np.float32)
+        wu = np.ascontiguousarray(w_up, dtype=np.float32)
+        wd = np.ascontiguousarray(w_down, dtype=np.float32)
+        n_tok, d_model = xa.shape
+        n_exp, d_inter, _ = wg.shape
+        if prefer_npu is None:
+            flops = 6.0 * n_tok * top_k * d_model * d_inter
+            tx = 4.0 * (xa.size + wg.size + wu.size + wd.size)
+            prefer_npu = self._npu_auto_prefer(flops, tx, use_int8=False)
+        out = np.zeros_like(xa)
+        cnts = np.zeros(n_exp, dtype=np.int32)
+        used = ctypes.c_int(0)
+        self._lib.aura_npu_dispatch_moe_topk_f32(
+            n_tok, d_model, d_inter, n_exp, int(top_k),
+            xa.ctypes.data, rw.ctypes.data, wg.ctypes.data, wu.ctypes.data, wd.ctypes.data,
+            out.ctypes.data, cnts.ctypes.data, 1 if prefer_npu else 0, ctypes.byref(used),
+        )
+        return out, cnts, bool(used.value)
+
+    def npu_run_compiled_graph(self, graph_blob: bytes, inputs: list, out_shapes_dtypes: list[tuple[tuple[int, ...], Any]]):
+        import numpy as np
+        in_arrs = [np.ascontiguousarray(x) for x in inputs]
+        out_arrs = [np.zeros(shp, dtype=dt) for shp, dt in out_shapes_dtypes]
+        n_in = len(in_arrs)
+        n_out = len(out_arrs)
+        in_ptrs = (ctypes.c_void_p * n_in)(*[x.ctypes.data for x in in_arrs])
+        in_sz = (ctypes.c_size_t * n_in)(*[x.nbytes for x in in_arrs])
+        out_ptrs = (ctypes.c_void_p * n_out)(*[y.ctypes.data for y in out_arrs])
+        out_sz = (ctypes.c_size_t * n_out)(*[y.nbytes for y in out_arrs])
+        rc = self._lib.aura_npu_run_compiled_graph(
+            graph_blob, len(graph_blob),
+            n_in, in_ptrs, in_sz,
+            n_out, out_ptrs, out_sz,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_npu_run_compiled_graph failed with code {rc}")
+        return out_arrs

@@ -17,6 +17,7 @@
 #define AURA_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1586,6 +1587,101 @@ AURA_API int aura_rob_dwa_plan_2d(
     double dt, double sim_time,
     double* out_best_v,
     double* out_best_w);
+
+
+/* ---------------- v1.9.0 Pluggable NPU Hardware Abstraction Layer (HAL) ---------------- */
+enum {
+    AURA_NPU_VENDOR_NONE     = 0,
+    AURA_NPU_VENDOR_ASCEND   = 1, /* Huawei Ascend CANN (.om / ACL) */
+    AURA_NPU_VENDOR_QUALCOMM = 2, /* Qualcomm Hexagon QNN / SNPE (.dlc) */
+    AURA_NPU_VENDOR_INTEL    = 3, /* Intel Core Ultra NPU / OpenVINO */
+    AURA_NPU_VENDOR_APPLE    = 4, /* Apple Neural Engine (ANE / CoreML) */
+    AURA_NPU_VENDOR_ROCKCHIP = 5, /* Rockchip RKNN */
+    AURA_NPU_VENDOR_CUSTOM   = 6  /* Custom ASIC / FPGA / Simulator */
+};
+
+#define AURA_NPU_OP_MATMUL_F32     (1ULL << 0)
+#define AURA_NPU_OP_MATMUL_INT8    (1ULL << 1)
+#define AURA_NPU_OP_FLASH_ATTN     (1ULL << 2)
+#define AURA_NPU_OP_MOE_DISPATCH   (1ULL << 3)
+#define AURA_NPU_OP_COMPILED_GRAPH (1ULL << 4)
+
+typedef struct {
+    int32_t vendor_id;
+    char device_name[64];
+    uint64_t sram_bytes;      /* On-chip UB / VTCM / L1 scratchpad size */
+    uint64_t dram_bytes;      /* Device or unified memory capacity */
+    double int8_tops;         /* Peak INT8 systolic throughput */
+    double fp16_tflops;       /* Peak FP16/BF16 throughput */
+    double link_gbps;         /* Host-NPU DMA / NoC bandwidth */
+    uint64_t supported_ops;   /* Bitmask of AURA_NPU_OP_* */
+} aura_npu_caps_t;
+
+typedef struct {
+    aura_npu_caps_t caps;
+    void* user_ctx;
+
+    /* Optional device memory & stream hooks (NULL = zero-copy unified host memory) */
+    void* (*alloc)(void* ctx, size_t bytes);
+    void  (*free_buf)(void* ctx, void* dev_ptr);
+    int   (*copy_h2d)(void* ctx, void* dst_dev, const void* src_host, size_t bytes);
+    int   (*copy_d2h)(void* ctx, void* dst_host, const void* src_dev, size_t bytes);
+    int   (*sync)(void* ctx);
+    void  (*shutdown)(void* ctx);
+
+    /* Operator & AOT subgraph hooks (return 0 on success; non-zero triggers CPU fallback) */
+    int (*matmul_f32)(void* ctx, int M, int N, int K, const float* A, const float* B, float* C);
+    int (*matmul_int8)(void* ctx, int M, int N, int K, const int8_t* A, const int8_t* B, int32_t* out_i32);
+    int (*flash_attn_f32)(void* ctx, int B, int H, int H_kv, int Sq, int Skv, int D,
+                          const float* Q, const float* K, const float* V, int is_causal, float scale, float* O);
+    int (*moe_topk_f32)(void* ctx, int n_tokens, int d_model, int d_inter, int n_experts, int top_k,
+                        const float* x, const float* router_w,
+                        const float* w_gate, const float* w_up, const float* w_down,
+                        float* out_y, int32_t* out_expert_counts);
+    int (*run_compiled_graph)(void* ctx, const void* graph_blob, size_t blob_bytes,
+                              int n_inputs, const void* const* inputs, const size_t* input_bytes,
+                              int n_outputs, void* const* outputs, const size_t* output_bytes);
+} aura_npu_backend_t;
+
+AURA_API int   aura_npu_register_backend(const aura_npu_backend_t* backend);
+AURA_API int   aura_npu_load_plugin(const char* shared_lib_path);
+AURA_API int   aura_npu_count(void);
+AURA_API int   aura_npu_get_caps(int backend_idx, aura_npu_caps_t* out_caps);
+AURA_API int   aura_npu_set_active(int backend_idx);
+AURA_API int   aura_npu_get_active(void);
+AURA_API void  aura_npu_unregister_all(void);
+AURA_API void* aura_npu_alloc(size_t bytes);
+AURA_API void  aura_npu_free(void* dev_ptr);
+
+AURA_API int aura_npu_dispatch_matmul_f32(
+    int M, int N, int K,
+    const float* A, const float* B, float* C,
+    int prefer_npu, int* out_used_npu);
+
+AURA_API int aura_npu_dispatch_matmul_int8(
+    int M, int N, int K,
+    const int8_t* A, const int8_t* B,
+    float scale_a, float scale_b,
+    float* out_fp32,
+    int prefer_npu, int* out_used_npu);
+
+AURA_API int aura_npu_dispatch_flash_attn_f32(
+    int B, int H, int H_kv, int Sq, int Skv, int D,
+    const float* Q, const float* K, const float* V,
+    int is_causal, float scale, int tile_size,
+    float* O, int prefer_npu, int* out_used_npu);
+
+AURA_API int aura_npu_dispatch_moe_topk_f32(
+    int n_tokens, int d_model, int d_inter, int n_experts, int top_k,
+    const float* x, const float* router_w,
+    const float* w_gate, const float* w_up, const float* w_down,
+    float* out_y, int32_t* out_expert_counts,
+    int prefer_npu, int* out_used_npu);
+
+AURA_API int aura_npu_run_compiled_graph(
+    const void* graph_blob, size_t blob_bytes,
+    int n_inputs, const void* const* inputs, const size_t* input_bytes,
+    int n_outputs, void* const* outputs, const size_t* output_bytes);
 
 #ifdef __cplusplus
 }

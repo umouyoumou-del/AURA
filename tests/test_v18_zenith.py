@@ -13,7 +13,7 @@ GL_P = 0xFFFFFFFF00000001
 
 def main():
     a = Aura()
-    assert a.ctrl_version() == "1.8.0-init.ae", f"Unexpected ctrl_version: {a.ctrl_version()}"
+    assert a.ctrl_version().endswith("-init.ae"), f"Unexpected ctrl_version: {a.ctrl_version()}"
     a.ctrl_reset_stats()
     rng = np.random.default_rng(18)
 

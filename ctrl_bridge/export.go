@@ -427,3 +427,21 @@ func aura_ctrl_phy5g_polar_rate_k(n_code C.int, snr_db C.double) C.int {
 func aura_ctrl_rob_dwa_sim_time(cur_speed C.double, min_obs_dist C.double) C.double {
 	return C.double(ctrl_rob_dwa_sim_time(float64(cur_speed), float64(min_obs_dist)))
 }
+
+//export aura_ctrl_npu_should_offload
+func aura_ctrl_npu_should_offload(flops C.double, transfer_bytes C.double, npu_tops C.double, link_gbps C.double) C.int {
+	if ctrl_npu_should_offload(float64(flops), float64(transfer_bytes), float64(npu_tops), float64(link_gbps)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_npu_sram_tile_m
+func aura_ctrl_npu_sram_tile_m(m C.int, k C.int, n_tile C.int, sram_bytes C.int, elem_bytes C.int) C.int {
+	return C.int(ctrl_npu_sram_tile_m(int(m), int(k), int(n_tile), int(sram_bytes), int(elem_bytes)))
+}
+
+//export aura_ctrl_npu_quant_bits
+func aura_ctrl_npu_quant_bits(snr_target_db C.double, is_attention_sink C.int) C.int {
+	return C.int(ctrl_npu_quant_bits(float64(snr_target_db), is_attention_sink != 0))
+}
