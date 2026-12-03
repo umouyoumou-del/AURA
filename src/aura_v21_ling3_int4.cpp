@@ -817,22 +817,33 @@ AURA_API int aura_moe_ling3_int4_grouped_f32(
         return 0;
     }
 
-    const bool use_priv_out = (static_cast<size_t>(n_tokens) * hidden_size <= 262144u);
+    const size_t total_out_elems = static_cast<size_t>(n_tokens) * hidden_size;
+    const bool use_priv_out = (total_out_elems <= 262144u);
+    std::vector<std::vector<float>> all_priv_out;
+    if (use_priv_out) {
+        all_priv_out.resize(static_cast<size_t>(n_threads));
+    }
 #ifdef _OPENMP
     #pragma omp parallel num_threads(n_threads)
 #endif
     {
+#ifdef _OPENMP
+        const int tid = omp_get_thread_num();
+#else
+        const int tid = 0;
+#endif
         std::vector<float> x_e(static_cast<size_t>(plan.max_count) * hidden_size);
         std::vector<float> gu_e(static_cast<size_t>(plan.max_count) * 2 * inter_size);
         std::vector<float> act_e(static_cast<size_t>(plan.max_count) * inter_size);
         std::vector<float> y_e(static_cast<size_t>(plan.max_count) * hidden_size);
-        std::vector<float> priv_out;
+        float* priv_ptr = nullptr;
         if (use_priv_out) {
-            priv_out.assign(static_cast<size_t>(n_tokens) * hidden_size, 0.0f);
+            all_priv_out[static_cast<size_t>(tid)].assign(total_out_elems, 0.0f);
+            priv_ptr = all_priv_out[static_cast<size_t>(tid)].data();
         }
 
 #ifdef _OPENMP
-        #pragma omp for schedule(dynamic, 1)
+        #pragma omp for schedule(static, 1)
 #endif
         for (int idx = 0; idx < n_act; ++idx) {
             const int e = plan.active_experts[idx];
@@ -858,7 +869,7 @@ AURA_API int aura_moe_ling3_int4_grouped_f32(
                 for (int r = 0; r < cnt; ++r) {
                     const int tok = plan.pair_tok[off + r];
                     const float wt = plan.pair_wt[off + r];
-                    float* dst = priv_out.data() + static_cast<size_t>(tok) * hidden_size;
+                    float* dst = priv_ptr + static_cast<size_t>(tok) * hidden_size;
                     const float* src = y_e.data() + static_cast<size_t>(r) * hidden_size;
                     for (int d = 0; d < hidden_size; ++d) dst[d] += wt * src[d];
                 }
@@ -879,14 +890,12 @@ AURA_API int aura_moe_ling3_int4_grouped_f32(
             }
         }
 
-        if (use_priv_out) {
-#ifdef _OPENMP
-            #pragma omp critical
-#endif
-            {
-                const size_t total = static_cast<size_t>(n_tokens) * hidden_size;
-                for (size_t i = 0; i < total; ++i) out[i] += priv_out[i];
-            }
+    }
+    if (use_priv_out) {
+        for (int t = 0; t < n_threads; ++t) {
+            const auto& pv = all_priv_out[static_cast<size_t>(t)];
+            if (pv.empty()) continue;
+            for (size_t i = 0; i < total_out_elems; ++i) out[i] += pv[i];
         }
     }
     return 0;
@@ -988,24 +997,35 @@ AURA_API int aura_moe_ling3_int4_bwd_dx_f32(
         }
     };
 
-    const bool use_priv_dx = (static_cast<size_t>(n_tokens) * hidden_size <= 262144u);
+    const size_t total_dx_elems = static_cast<size_t>(n_tokens) * hidden_size;
+    const bool use_priv_dx = (total_dx_elems <= 262144u);
+    std::vector<std::vector<float>> all_priv_dx;
+    if (use_priv_dx) {
+        all_priv_dx.resize(static_cast<size_t>(n_threads));
+    }
 #ifdef _OPENMP
     #pragma omp parallel num_threads(n_threads) if (n_act > 1 && n_threads > 1)
 #endif
     {
+#ifdef _OPENMP
+        const int tid = omp_get_thread_num();
+#else
+        const int tid = 0;
+#endif
         std::vector<float> x_e(static_cast<size_t>(plan.max_count) * hidden_size);
         std::vector<float> dy_e(static_cast<size_t>(plan.max_count) * hidden_size);
         std::vector<float> gu_e(static_cast<size_t>(plan.max_count) * 2 * inter_size);
         std::vector<float> v_e(static_cast<size_t>(plan.max_count) * inter_size);
         std::vector<float> d_gu_e(static_cast<size_t>(plan.max_count) * 2 * inter_size);
         std::vector<float> dx_e(static_cast<size_t>(plan.max_count) * hidden_size);
-        std::vector<float> priv_dx;
+        float* priv_dx_ptr = nullptr;
         if (use_priv_dx) {
-            priv_dx.assign(static_cast<size_t>(n_tokens) * hidden_size, 0.0f);
+            all_priv_dx[static_cast<size_t>(tid)].assign(total_dx_elems, 0.0f);
+            priv_dx_ptr = all_priv_dx[static_cast<size_t>(tid)].data();
         }
 
 #ifdef _OPENMP
-        #pragma omp for schedule(dynamic, 1)
+        #pragma omp for schedule(static, 1)
 #endif
         for (int idx = 0; idx < n_act; ++idx) {
             const int e = plan.active_experts[idx];
@@ -1054,7 +1074,7 @@ AURA_API int aura_moe_ling3_int4_bwd_dx_f32(
             if (use_priv_dx) {
                 for (int r = 0; r < cnt; ++r) {
                     const int tok = plan.pair_tok[off + r];
-                    float* dst = priv_dx.data() + static_cast<size_t>(tok) * hidden_size;
+                    float* dst = priv_dx_ptr + static_cast<size_t>(tok) * hidden_size;
                     const float* src = dx_e.data() + static_cast<size_t>(r) * hidden_size;
                     for (int d = 0; d < hidden_size; ++d) dst[d] += src[d];
                 }
@@ -1074,14 +1094,12 @@ AURA_API int aura_moe_ling3_int4_bwd_dx_f32(
             }
         }
 
-        if (use_priv_dx) {
-#ifdef _OPENMP
-            #pragma omp critical
-#endif
-            {
-                const size_t total = static_cast<size_t>(n_tokens) * hidden_size;
-                for (size_t i = 0; i < total; ++i) out_dx[i] += priv_dx[i];
-            }
+    }
+    if (use_priv_dx) {
+        for (int t = 0; t < n_threads; ++t) {
+            const auto& pv = all_priv_dx[static_cast<size_t>(t)];
+            if (pv.empty()) continue;
+            for (size_t i = 0; i < total_dx_elems; ++i) out_dx[i] += pv[i];
         }
     }
     return 0;
