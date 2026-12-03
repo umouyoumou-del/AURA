@@ -23,8 +23,8 @@ clean:
 	rm -f libaura.$(LIBEXT) bench_aura
 
 test-all: libaura.$(LIBEXT)
-	@for t in test_sci.py test_physics.py test_v06_industrial.py test_biomed.py test_init_ae_ctrl.py test_render.py test_quant.py test_rapids.py test_zk.py test_video.py test_net5g.py test_robotics.py test_v15_pro.py; do \
+	@for t in test_sci.py test_physics.py test_v06_industrial.py test_biomed.py test_init_ae_ctrl.py test_render.py test_quant.py test_rapids.py test_zk.py test_video.py test_net5g.py test_robotics.py test_v15_pro.py test_init_ae_orchestration.py; do \
 		echo ">>> Running tests/$$t"; \
 		python3 tests/$$t > /dev/null || exit 1; \
 	done
-	@echo "ALL 13 AURA v1.5 VERIFICATION SUITES PASSED!"
+	@echo "ALL 14 AURA v1.5 VERIFICATION SUITES PASSED!"

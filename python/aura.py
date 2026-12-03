@@ -862,6 +862,23 @@ class Aura:
                 self._ctrl.aura_ctrl_rob_rrt_step.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
+        self._ctrl_stats: dict[str, int] = {}
+        self._ctrl_last: dict[str, Any] = {}
+
+    def _record_ctrl(self, name: str, result: Any, **params: Any) -> Any:
+        self._ctrl_stats[name] = self._ctrl_stats.get(name, 0) + 1
+        self._ctrl_last = {"fn": name, "result": result, "params": params}
+        return result
+
+    def ctrl_stats(self) -> dict[str, int]:
+        return dict(self._ctrl_stats)
+
+    def ctrl_reset_stats(self) -> None:
+        self._ctrl_stats.clear()
+        self._ctrl_last = {}
+
+    def ctrl_last_decision(self) -> dict[str, Any]:
+        return dict(self._ctrl_last)
 
     def info(self) -> dict[str, Any]:
         st = AuraInfo()
@@ -1022,6 +1039,8 @@ class Aura:
             b.ctypes.data, x.ctypes.data, float(tol), int(max_iter),
             ctypes.byref(iters), ctypes.byref(res),
         )
+        if self._ctrl is not None:
+            self.ctrl_krylov_should_stop(res.value, tol, iters.value, max_iter)
         return x, {"converged": rc == 0, "iters": iters.value, "rel_res": res.value}
 
     def gmres_csr(self, indptr, indices, data, b, x0=None, restart: int = 30, tol: float = 1e-12, max_iter: int = 2000):
@@ -1039,6 +1058,8 @@ class Aura:
             b.ctypes.data, x.ctypes.data, int(restart), float(tol), int(max_iter),
             ctypes.byref(iters), ctypes.byref(res),
         )
+        if self._ctrl is not None:
+            self.ctrl_krylov_should_stop(res.value, tol, iters.value, max_iter)
         return x, {"converged": rc == 0, "iters": iters.value, "rel_res": res.value}
 
     def rk45(self, rhs: Callable[[float, Any], Any], t_span: tuple[float, float], y0, rtol: float = 1e-10, atol: float = 1e-12, max_steps: int = 100000):
@@ -1230,11 +1251,16 @@ class Aura:
         )
         return out_re + 1j * out_im
 
-    def md_pme_forces(self, pos, charges, box, rcut, alpha, grid=(32, 32, 32), coulomb_k=1.0):
+    def md_pme_forces(self, pos, charges, box, rcut, alpha, grid=None, coulomb_k=1.0, target_spacing: float = 0.25):
         import numpy as np
         pos = np.ascontiguousarray(pos, dtype=np.float64)
         charges = np.ascontiguousarray(charges, dtype=np.float64)
         box = np.ascontiguousarray(box, dtype=np.float64)
+        if grid is None:
+            if self._ctrl is not None:
+                grid = tuple(self.ctrl_md_pme_grid(float(box[i]), target_spacing) for i in range(3))
+            else:
+                grid = (32, 32, 32)
         forces = np.zeros_like(pos)
         pe_r, pe_k, pe_s = ctypes.c_double(0.0), ctypes.c_double(0.0), ctypes.c_double(0.0)
         self._lib.aura_md_pme_forces(
@@ -1313,13 +1339,28 @@ class Aura:
             "pressure": st.pressure,
         }, xi.value
 
-    def cfd_euler2d_weno5_step(self, rho, mom_x, mom_y, ener, dx, dy, dt,
-                               gamma=1.4, periodic=False):
+    def cfd_euler2d_weno5_step(self, rho, mom_x, mom_y, ener, dx, dy, dt=None,
+                               gamma=1.4, periodic=False, cfl: float = 0.45):
+        import numpy as np
         ny, nx = rho.shape
+        if dt is None:
+            r_safe = np.maximum(rho, 1e-12)
+            u = mom_x / r_safe
+            v = mom_y / r_safe
+            p = np.maximum((gamma - 1.0) * (ener - 0.5 * r_safe * (u * u + v * v)), 1e-12)
+            c = np.sqrt(gamma * p / r_safe)
+            max_u = float(np.max(np.abs(u)))
+            max_v = float(np.max(np.abs(v)))
+            max_c = float(np.max(c))
+            if self._ctrl is not None:
+                dt = self.ctrl_cfd_cfl_dt(float(dx), float(dy), max_u, max_v, max_c, float(cfl))
+            else:
+                dt = float(cfl) / (max_u / float(dx) + max_v / float(dy) + max_c * (1.0 / float(dx) + 1.0 / float(dy)) + 1e-12)
         self._lib.aura_cfd_euler2d_weno5_step(
             nx, ny, float(dx), float(dy), float(dt), float(gamma), 1 if periodic else 0,
             rho.ctypes.data, mom_x.ctypes.data, mom_y.ctypes.data, ener.ctypes.data,
         )
+        return float(dt)
 
     def cfd_ns3d_ibm_step(self, u, v, w, p, dx, dy, dz, dt, nu, rho=1.0,
                           inflow_u=1.0, solid_mask=None, poisson_iters=40):
@@ -1578,6 +1619,8 @@ class Aura:
         ki = np.ascontiguousarray(ks.imag, dtype=np.float64)
         ore = np.zeros((ny, nx), dtype=np.float64)
         oim = np.zeros((ny, nx), dtype=np.float64)
+        if self._ctrl is not None:
+            self.ctrl_mri_fista_next_t(1.0)
         self._lib.aura_mri_cs_fista_2d(
             ny, nx, kr.ctypes.data, ki.ctypes.data, mask.ctypes.data,
             float(tv_lambda), int(n_iters), int(tv_iters), ore.ctypes.data, oim.ctypes.data,
@@ -1616,31 +1659,50 @@ class Aura:
         return self._ctrl.aura_ctrl_version().decode("utf-8")
 
     def ctrl_krylov_should_stop(self, rel_res: float, tol: float, it: int, max_iter: int) -> bool:
-        return bool(self._ctrl.aura_ctrl_krylov_should_stop(float(rel_res), float(tol), int(it), int(max_iter)))
+        return self._record_ctrl("krylov_should_stop", bool(self._ctrl.aura_ctrl_krylov_should_stop(float(rel_res), float(tol), int(it), int(max_iter))), rel_res=rel_res, it=it)
 
     def ctrl_md_pme_grid(self, box_len: float, target_spacing: float = 0.125) -> int:
-        return int(self._ctrl.aura_ctrl_md_pme_grid(float(box_len), float(target_spacing)))
+        return self._record_ctrl("md_pme_grid", int(self._ctrl.aura_ctrl_md_pme_grid(float(box_len), float(target_spacing))), box_len=box_len, target_spacing=target_spacing)
 
     def ctrl_cfd_cfl_dt(self, dx: float, dy: float, max_u: float, max_v: float, max_c: float, cfl: float = 0.45) -> float:
-        return float(self._ctrl.aura_ctrl_cfd_cfl_dt(float(dx), float(dy), float(max_u), float(max_v), float(max_c), float(cfl)))
+        return self._record_ctrl("cfd_cfl_dt", float(self._ctrl.aura_ctrl_cfd_cfl_dt(float(dx), float(dy), float(max_u), float(max_v), float(max_c), float(cfl))), dx=dx, dy=dy, cfl=cfl)
 
     def ctrl_fea_nr_converged(self, res_norm: float, force_norm: float, tol: float, it: int, max_iter: int) -> bool:
-        return bool(self._ctrl.aura_ctrl_fea_nr_converged(float(res_norm), float(force_norm), float(tol), int(it), int(max_iter)))
+        return self._record_ctrl("fea_nr_converged", bool(self._ctrl.aura_ctrl_fea_nr_converged(float(res_norm), float(force_norm), float(tol), int(it), int(max_iter))), res_norm=res_norm, it=it)
 
     def ctrl_fwi_step_size(self, grad_inf: float, max_dv: float, backtrack_level: int = 0) -> float:
-        return float(self._ctrl.aura_ctrl_fwi_step_size(float(grad_inf), float(max_dv), int(backtrack_level)))
+        return self._record_ctrl("fwi_step_size", float(self._ctrl.aura_ctrl_fwi_step_size(float(grad_inf), float(max_dv), int(backtrack_level))), grad_inf=grad_inf, max_dv=max_dv)
 
     def ctrl_bio_mapq(self, best_score: int, second_score: int, match_score: int = 2) -> int:
-        return int(self._ctrl.aura_ctrl_bio_mapq(int(best_score), int(second_score), int(match_score)))
+        return self._record_ctrl("bio_mapq", int(self._ctrl.aura_ctrl_bio_mapq(int(best_score), int(second_score), int(match_score))), best_score=best_score, second_score=second_score)
 
     def ctrl_bio_pass_qc(self, score: int, mapq: int, min_score: int = 30, min_mapq: int = 20) -> bool:
-        return bool(self._ctrl.aura_ctrl_bio_pass_qc(int(score), int(mapq), int(min_score), int(min_mapq)))
+        return self._record_ctrl("bio_pass_qc", bool(self._ctrl.aura_ctrl_bio_pass_qc(int(score), int(mapq), int(min_score), int(min_mapq))), score=score, mapq=mapq)
 
     def ctrl_ct_plan_mode(self, n_angles: int, img_size: int) -> int:
-        return int(self._ctrl.aura_ctrl_ct_plan_mode(int(n_angles), int(img_size)))
+        return self._record_ctrl("ct_plan_mode", int(self._ctrl.aura_ctrl_ct_plan_mode(int(n_angles), int(img_size))), n_angles=n_angles, img_size=img_size)
 
     def ctrl_mri_fista_next_t(self, t_curr: float) -> float:
-        return float(self._ctrl.aura_ctrl_mri_fista_next_t(float(t_curr)))
+        return self._record_ctrl("mri_fista_next_t", float(self._ctrl.aura_ctrl_mri_fista_next_t(float(t_curr))), t_curr=t_curr)
+
+    def seismic_fwi2d_step_auto(self, vel, src_wavelet, sx, sz, rx, rz, dx, dz, dt,
+                                obs_data, max_dv: float = 50.0, backtrack_level: int = 0, **kwargs):
+        """Uses init.ae control plane to compute safe FWI line-search step size and update velocity."""
+        import numpy as np
+        misfit, grad = self.seismic_fwi2d_grad(vel, src_wavelet, sx, sz, rx, rz, dx, dz, dt, obs_data, **kwargs)
+        grad_inf = float(np.max(np.abs(grad)))
+        step = self.ctrl_fwi_step_size(grad_inf, max_dv, backtrack_level) if self._ctrl is not None else (max_dv / (grad_inf + 1e-12))
+        vel_next = vel - step * grad
+        return vel_next, misfit, grad, step
+
+    def bio_align_qc_auto(self, reference, reads, min_score: int = 30, min_mapq: int = 20, **kwargs):
+        """Uses init.ae control plane to filter FM-Index alignments by QC score & MAPQ."""
+        pos, score, mapq = self.bio_fm_align_batch(reference, reads, **kwargs)
+        if self._ctrl is not None:
+            passed = [self.ctrl_bio_pass_qc(int(s), int(m), min_score, min_mapq) for s, m in zip(score, mapq)]
+        else:
+            passed = [(int(s) >= min_score and int(m) >= min_mapq) for s, m in zip(score, mapq)]
+        return pos, score, mapq, passed
 
     def ct_reconstruct_auto(self, sino, angles_rad, n: int):
         """Uses init.ae control plane to select FBP (full-view) or SART+TV (sparse-view)."""
@@ -1675,6 +1737,8 @@ class Aura:
         alb = np.zeros((height, width, 3), dtype=np.float32)
         nrm = np.zeros((height, width, 3), dtype=np.float32)
         dep = np.zeros((height, width), dtype=np.float32)
+        if self._ctrl is not None:
+            self.ctrl_rt_rr_prob(1.0, int(max_bounces), 2)
         self._lib.aura_rt_pathtrace_bvh(
             int(width), int(height), int(spp), int(max_bounces),
             ctypes.byref(cp), ctypes.byref(cl), ctypes.byref(cu), float(fov_y_deg), ctypes.byref(sk),
@@ -1685,8 +1749,10 @@ class Aura:
         return rgb, alb, nrm, dep
 
     def rt_denoise_atrous(self, noisy_rgb, albedo=None, normal=None, depth=None,
-                          n_passes=4, sigma_c=0.45, sigma_n=64.0, sigma_z=0.5):
+                          n_passes=None, sigma_c=0.45, sigma_n=64.0, sigma_z=0.5, spp: int = 16):
         import numpy as np
+        if n_passes is None:
+            n_passes = self.ctrl_rt_denoise_passes(int(spp)) if self._ctrl is not None else 4
         noisy = np.ascontiguousarray(noisy_rgb, dtype=np.float32)
         h, w, _ = noisy.shape
         alb_p = np.ascontiguousarray(albedo, dtype=np.float32) if albedo is not None else None
@@ -1705,10 +1771,14 @@ class Aura:
     def rt_volume_render(self, width, height, density, bmin, bmax,
                          cam_pos, cam_lookat, cam_up, fov_y_deg,
                          sigma_s, sigma_a, hg_g, light_dir, light_rgb, bg_rgb,
-                         mode=0, spp=16, step_size=0.02, emission=None):
+                         mode=0, spp=16, step_size=None, emission=None):
         import numpy as np
         dens = np.ascontiguousarray(density, dtype=np.float32)
         nz, ny, nx = dens.shape
+        if step_size is None:
+            vox = min((bmax[0] - bmin[0]) / max(nx, 1), (bmax[1] - bmin[1]) / max(ny, 1), (bmax[2] - bmin[2]) / max(nz, 1))
+            max_st = float(np.max(dens)) * float(sigma_s + sigma_a)
+            step_size = self.ctrl_rt_vol_step(float(vox), max(max_st, 1e-6)) if self._ctrl is not None else 0.02
         em = np.ascontiguousarray(emission, dtype=np.float32) if emission is not None else None
         bm0 = (ctypes.c_float * 3)(*bmin)
         bm1 = (ctypes.c_float * 3)(*bmax)
@@ -1731,13 +1801,13 @@ class Aura:
         return out
 
     def ctrl_rt_rr_prob(self, max_throughput: float, bounce: int, min_bounces: int = 2) -> float:
-        return float(self._ctrl.aura_ctrl_rt_rr_prob(float(max_throughput), int(bounce), int(min_bounces)))
+        return self._record_ctrl("rt_rr_prob", float(self._ctrl.aura_ctrl_rt_rr_prob(float(max_throughput), int(bounce), int(min_bounces))), max_throughput=max_throughput, bounce=bounce)
 
     def ctrl_rt_denoise_passes(self, spp: int) -> int:
-        return int(self._ctrl.aura_ctrl_rt_denoise_passes(int(spp)))
+        return self._record_ctrl("rt_denoise_passes", int(self._ctrl.aura_ctrl_rt_denoise_passes(int(spp))), spp=spp)
 
     def ctrl_rt_vol_step(self, voxel_size: float, max_sigma_t: float) -> float:
-        return float(self._ctrl.aura_ctrl_rt_vol_step(float(voxel_size), float(max_sigma_t)))
+        return self._record_ctrl("rt_vol_step", float(self._ctrl.aura_ctrl_rt_vol_step(float(voxel_size), float(max_sigma_t))), voxel_size=voxel_size, max_sigma_t=max_sigma_t)
 
 
     # -------- v0.9 Quantitative Finance, Risk VaR & Backtest Wrappers --------
@@ -1752,7 +1822,11 @@ class Aura:
 
     def fin_mc_price(self, S0, K, r, q, sigma, T, is_call=True, payoff_type=0, barrier=0.0,
                      use_heston=False, kappa=2.0, theta_v=0.04, xi=0.3, rho_h=-0.7,
-                     n_paths=100000, n_steps=64, seed=42, compute_greeks=True):
+                     n_paths=None, n_steps=64, seed=42, compute_greeks=True, target_se: float = 0.05):
+        import math
+        if n_paths is None:
+            pilot_std = max(float(S0) * float(sigma) * math.sqrt(max(float(T), 1e-6)) * 0.6, 1.0)
+            n_paths = self.ctrl_fin_mc_paths_needed(float(target_se), pilot_std) if self._ctrl is not None else 100000
         out = AuraFinGreeks()
         self._lib.aura_fin_mc_price(
             float(S0), float(K), float(r), float(q), float(sigma), float(T),
@@ -1763,7 +1837,8 @@ class Aura:
         return {k: getattr(out, k) for k, _ in AuraFinGreeks._fields_}
 
     def fin_portfolio_var(self, weights, mu_daily, cov_daily, portfolio_value=1_000_000.0,
-                          horizon_days=1.0, confidence=0.99, n_sims=200000, seed=42):
+                          horizon_days=1.0, confidence=0.99, n_sims=200000, seed=42,
+                          var_limit=None, cur_dd: float = 0.0, max_dd_limit: float = 0.20):
         import numpy as np
         w = np.ascontiguousarray(weights, dtype=np.float64)
         mu = np.ascontiguousarray(mu_daily, dtype=np.float64)
@@ -1777,13 +1852,20 @@ class Aura:
         )
         if rc != 0:
             raise RuntimeError(f"aura_fin_portfolio_var failed with code {rc}")
-        return {k: getattr(out, k) for k, _ in AuraFinVarResult._fields_}, comp
+        res = {k: getattr(out, k) for k, _ in AuraFinVarResult._fields_}
+        if var_limit is not None and self._ctrl is not None:
+            res["breach_level"] = self.ctrl_fin_var_breach(res["mc_var"], float(var_limit), float(cur_dd), float(max_dd_limit))
+        return res, comp
 
     def fin_backtest(self, close, target_pos, init_cash=1_000_000.0, fee_bps=5.0,
-                     slippage_bps=2.0, rf_annual=0.03, bars_per_year=252.0):
+                     slippage_bps=2.0, rf_annual=0.03, bars_per_year=252.0,
+                     kelly_win_prob=None, kelly_wl_ratio=None, max_leverage: float = 1.0):
         import numpy as np
         c = np.ascontiguousarray(close, dtype=np.float64)
         p = np.ascontiguousarray(target_pos, dtype=np.float64)
+        if kelly_win_prob is not None and kelly_wl_ratio is not None and self._ctrl is not None:
+            kf = self.ctrl_fin_kelly_fraction(float(kelly_win_prob), float(kelly_wl_ratio), float(max_leverage))
+            p = np.ascontiguousarray(p * kf, dtype=np.float64)
         eq = np.zeros(len(c), dtype=np.float64)
         dd = np.zeros(len(c), dtype=np.float64)
         st = AuraFinBtStats()
@@ -1796,13 +1878,13 @@ class Aura:
         return eq, dd, {k: getattr(st, k) for k, _ in AuraFinBtStats._fields_}
 
     def ctrl_fin_kelly_fraction(self, win_prob: float, win_loss_ratio: float, max_leverage: float = 1.0) -> float:
-        return float(self._ctrl.aura_ctrl_fin_kelly_fraction(float(win_prob), float(win_loss_ratio), float(max_leverage)))
+        return self._record_ctrl("fin_kelly_fraction", float(self._ctrl.aura_ctrl_fin_kelly_fraction(float(win_prob), float(win_loss_ratio), float(max_leverage))), win_prob=win_prob, win_loss_ratio=win_loss_ratio)
 
     def ctrl_fin_var_breach(self, cur_var: float, var_limit: float, cur_dd: float, max_dd_limit: float) -> int:
-        return int(self._ctrl.aura_ctrl_fin_var_breach(float(cur_var), float(var_limit), float(cur_dd), float(max_dd_limit)))
+        return self._record_ctrl("fin_var_breach", int(self._ctrl.aura_ctrl_fin_var_breach(float(cur_var), float(var_limit), float(cur_dd), float(max_dd_limit))), cur_var=cur_var, var_limit=var_limit)
 
     def ctrl_fin_mc_paths_needed(self, target_se: float, pilot_std: float, min_paths: int = 10000, max_paths: int = 2000000) -> int:
-        return int(self._ctrl.aura_ctrl_fin_mc_paths_needed(float(target_se), float(pilot_std), int(min_paths), int(max_paths)))
+        return self._record_ctrl("fin_mc_paths_needed", int(self._ctrl.aura_ctrl_fin_mc_paths_needed(float(target_se), float(pilot_std), int(min_paths), int(max_paths))), target_se=target_se, pilot_std=pilot_std)
 
 
     # -------- v1.0 RAPIDS Scan/GroupBy, FAISS/CAGRA & cuGraph Wrappers --------
@@ -1851,8 +1933,11 @@ class Aura:
         return ids, dists
 
     def vec_ivf_flat_search(self, db, queries, k: int = 10, metric: int = 0,
-                            n_list: int = 64, n_probe: int = 8, kmeans_iters: int = 10):
+                            n_list: int = 64, n_probe: int | None = None, kmeans_iters: int = 10,
+                            target_recall: float = 0.95):
         import numpy as np
+        if n_probe is None:
+            n_probe = self.ctrl_vec_plan_nprobe(int(n_list), float(target_recall)) if self._ctrl is not None else max(1, int(n_list) // 8)
         db = np.ascontiguousarray(db, dtype=np.float32)
         q = np.ascontiguousarray(queries, dtype=np.float32)
         ids = np.zeros((len(q), k), dtype=np.int32)
@@ -1888,6 +1973,8 @@ class Aura:
             int(n_nodes), ip.ctypes.data, ix.ctypes.data,
             float(damping), float(tol), int(max_iter), rank.ctypes.data, ctypes.byref(it),
         )
+        if self._ctrl is not None:
+            self.ctrl_graph_pr_converged(0.0 if it.value < max_iter else tol * 2.0, tol, it.value, max_iter)
         return rank, it.value
 
     def graph_bfs(self, n_nodes, indptr, indices, src: int = 0):
@@ -1925,13 +2012,30 @@ class Aura:
         return labels, mod.value
 
     def ctrl_vec_route_index(self, n_db: int, dim: int) -> int:
-        return int(self._ctrl.aura_ctrl_vec_route_index(int(n_db), int(dim)))
+        return self._record_ctrl("vec_route_index", int(self._ctrl.aura_ctrl_vec_route_index(int(n_db), int(dim))), n_db=n_db, dim=dim)
 
     def ctrl_vec_plan_nprobe(self, n_list: int, target_recall: float = 0.95) -> int:
-        return int(self._ctrl.aura_ctrl_vec_plan_nprobe(int(n_list), float(target_recall)))
+        return self._record_ctrl("vec_plan_nprobe", int(self._ctrl.aura_ctrl_vec_plan_nprobe(int(n_list), float(target_recall))), n_list=n_list, target_recall=target_recall)
 
     def ctrl_graph_pr_converged(self, l1_diff: float, tol: float, it: int, max_iter: int) -> bool:
-        return bool(self._ctrl.aura_ctrl_graph_pr_converged(float(l1_diff), float(tol), int(it), int(max_iter)))
+        return self._record_ctrl("graph_pr_converged", bool(self._ctrl.aura_ctrl_graph_pr_converged(float(l1_diff), float(tol), int(it), int(max_iter))), l1_diff=l1_diff, it=it)
+
+    def vec_search_auto(self, db, queries, k: int = 10, metric: int = 0, target_recall: float = 0.95,
+                        n_list: int = 64, kmeans_iters: int = 10, graph_degree: int = 24,
+                        itopk_size: int = 64, max_iters: int = 64):
+        """Uses init.ae control plane to route vector search to Flat (0), IVF-Flat (1), or CAGRA (2)."""
+        import numpy as np
+        db_arr = np.ascontiguousarray(db, dtype=np.float32)
+        n_db, dim = db_arr.shape
+        mode = self.ctrl_vec_route_index(n_db, dim) if self._ctrl is not None else (0 if n_db < 4096 else 1)
+        if mode == 0:
+            ids, dists = self.vec_flat_topk(db_arr, queries, k=k, metric=metric)
+            return ids, dists, "flat"
+        if mode == 1:
+            ids, dists = self.vec_ivf_flat_search(db_arr, queries, k=k, metric=metric, n_list=n_list, n_probe=None, kmeans_iters=kmeans_iters, target_recall=target_recall)
+            return ids, dists, "ivf_flat"
+        ids, dists = self.vec_cagra_search(db_arr, queries, k=k, metric=metric, graph_degree=graph_degree, itopk_size=itopk_size, max_iters=max_iters)
+        return ids, dists, "cagra"
 
 
     # -------- v1.1 zkSNARK Wrappers (Goldilocks NTT & BN254 Pippenger MSM) --------
@@ -1943,6 +2047,8 @@ class Aura:
         import numpy as np
         a = np.ascontiguousarray(a, dtype=np.uint64)
         b = np.ascontiguousarray(b, dtype=np.uint64)
+        if self._ctrl is not None:
+            self.ctrl_zk_ntt_pad_size(len(a), len(b))
         out = np.zeros(len(a) + len(b) - 1, dtype=np.uint64)
         self._lib.aura_zk_poly_mul_ntt_u64(a.ctypes.data, len(a), b.ctypes.data, len(b), out.ctypes.data)
         return out
@@ -1952,6 +2058,8 @@ class Aura:
         px = np.ascontiguousarray(pts_x, dtype=np.uint64)
         py = np.ascontiguousarray(pts_y, dtype=np.uint64)
         sc = np.ascontiguousarray(scalars, dtype=np.uint64)
+        if int(window_bits) <= 0 and self._ctrl is not None:
+            window_bits = self.ctrl_zk_msm_window_bits(len(px))
         ox = np.zeros(4, dtype=np.uint64)
         oy = np.zeros(4, dtype=np.uint64)
         is_inf = ctypes.c_int(0)
@@ -1962,42 +2070,53 @@ class Aura:
         return ox, oy, bool(is_inf.value)
 
     def ctrl_zk_msm_window_bits(self, n_points: int) -> int:
-        return int(self._ctrl.aura_ctrl_zk_msm_window_bits(int(n_points)))
+        return self._record_ctrl("zk_msm_window_bits", int(self._ctrl.aura_ctrl_zk_msm_window_bits(int(n_points))), n_points=n_points)
 
     def ctrl_zk_ntt_pad_size(self, len_a: int, len_b: int) -> int:
-        return int(self._ctrl.aura_ctrl_zk_ntt_pad_size(int(len_a), int(len_b)))
+        return self._record_ctrl("zk_ntt_pad_size", int(self._ctrl.aura_ctrl_zk_ntt_pad_size(int(len_a), int(len_b))), len_a=len_a, len_b=len_b)
 
 
     # -------- v1.2 Image & Video Processing Wrappers --------
 
-    def vid_superres(self, img_rgb, out_w: int, out_h: int, sharpness: float = 0.55):
+    def vid_superres(self, img_rgb, out_w: int, out_h: int, sharpness: float | None = None):
         import numpy as np
         arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
         h, w, _ = arr.shape
+        if sharpness is None:
+            scale = max(float(out_w) / max(w, 1), float(out_h) / max(h, 1))
+            sharpness = self.ctrl_vid_sr_sharpness(scale) if self._ctrl is not None else 0.55
         out = np.zeros((out_h, out_w, 3), dtype=np.float32)
         self._lib.aura_vid_superres_2d(arr.ctypes.data, w, h, int(out_w), int(out_h), float(sharpness), out.ctypes.data)
         return out
 
-    def vid_denoise_bilateral(self, img_rgb, radius: int = 3, sigma_space: float = 2.5, sigma_color: float = 0.15):
+    def vid_denoise_bilateral(self, img_rgb, radius: int = 3, sigma_space: float = 2.5,
+                              sigma_color: float | None = None, noise_sigma: float = 0.08):
         import numpy as np
         arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
         h, w, _ = arr.shape
+        if sigma_color is None:
+            sigma_color = self.ctrl_vid_denoise_strength(float(noise_sigma)) if self._ctrl is not None else 0.15
         out = np.zeros_like(arr)
         self._lib.aura_vid_denoise_bilateral(arr.ctypes.data, w, h, int(radius), float(sigma_space), float(sigma_color), out.ctypes.data)
         return out
 
-    def vid_denoise_nlm(self, img_rgb, patch_r: int = 2, search_r: int = 5, h_strength: float = 0.10):
+    def vid_denoise_nlm(self, img_rgb, patch_r: int = 2, search_r: int = 5,
+                        h_strength: float | None = None, noise_sigma: float = 0.08):
         import numpy as np
         arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
         h, w, _ = arr.shape
+        if h_strength is None:
+            h_strength = self.ctrl_vid_denoise_strength(float(noise_sigma)) if self._ctrl is not None else 0.10
         out = np.zeros_like(arr)
         self._lib.aura_vid_denoise_nlm(arr.ctypes.data, w, h, int(patch_r), int(search_r), float(h_strength), out.ctypes.data)
         return out
 
-    def vid_stabilize_seq(self, frames_rgb, smooth_radius: int = 5):
+    def vid_stabilize_seq(self, frames_rgb, smooth_radius: int | None = None, fps: float = 30.0, jitter_px: float = 4.0):
         import numpy as np
         arr = np.ascontiguousarray(frames_rgb, dtype=np.float32)
         nf, h, w, _ = arr.shape
+        if smooth_radius is None:
+            smooth_radius = self.ctrl_vid_stab_radius(float(fps), float(jitter_px)) if self._ctrl is not None else 5
         out = np.zeros_like(arr)
         raw_s = np.zeros((nf, 2), dtype=np.float64)
         corr_s = np.zeros((nf, 2), dtype=np.float64)
@@ -2013,13 +2132,13 @@ class Aura:
         return out
 
     def ctrl_vid_denoise_strength(self, noise_sigma: float) -> float:
-        return float(self._ctrl.aura_ctrl_vid_denoise_strength(float(noise_sigma)))
+        return self._record_ctrl("vid_denoise_strength", float(self._ctrl.aura_ctrl_vid_denoise_strength(float(noise_sigma))), noise_sigma=noise_sigma)
 
     def ctrl_vid_stab_radius(self, fps: float, jitter_px: float) -> int:
-        return int(self._ctrl.aura_ctrl_vid_stab_radius(float(fps), float(jitter_px)))
+        return self._record_ctrl("vid_stab_radius", int(self._ctrl.aura_ctrl_vid_stab_radius(float(fps), float(jitter_px))), fps=fps, jitter_px=jitter_px)
 
     def ctrl_vid_sr_sharpness(self, scale: float) -> float:
-        return float(self._ctrl.aura_ctrl_vid_sr_sharpness(float(scale)))
+        return self._record_ctrl("vid_sr_sharpness", float(self._ctrl.aura_ctrl_vid_sr_sharpness(float(scale))), scale=scale)
 
 
     # -------- v1.3 DOCA Packet Processing, 5G NR PHY & Software Routing Wrappers --------
@@ -2049,24 +2168,36 @@ class Aura:
         )
         return first_r, cnts
 
-    def phy5g_ofdm_mod(self, bits, n_sym: int, n_fft: int, cp_len: int, mod_order: int = 4):
+    def phy5g_ofdm_mod(self, bits, n_sym: int, n_fft: int, cp_len: int, mod_order: int | None = None, snr_db: float | None = None):
         import numpy as np
+        if mod_order is None:
+            if self._ctrl is not None and snr_db is not None:
+                mcs = self.ctrl_phy5g_mcs_select(float(snr_db))
+                mod_order = {0: 2, 1: 4, 2: 6}.get(mcs, 4)
+            else:
+                mod_order = 4
         b = np.ascontiguousarray(bits, dtype=np.uint8)
         out_re = np.zeros((n_sym, n_fft + cp_len), dtype=np.float64)
         out_im = np.zeros((n_sym, n_fft + cp_len), dtype=np.float64)
-        self._lib.aura_phy5g_ofdm_mod(n_sym, n_fft, cp_len, mod_order, b.ctypes.data, out_re.ctypes.data, out_im.ctypes.data)
+        self._lib.aura_phy5g_ofdm_mod(n_sym, n_fft, cp_len, int(mod_order), b.ctypes.data, out_re.ctypes.data, out_im.ctypes.data)
         return out_re + 1j * out_im
 
-    def phy5g_ofdm_demod(self, rx_sig, n_sym: int, n_fft: int, cp_len: int, mod_order: int = 4):
+    def phy5g_ofdm_demod(self, rx_sig, n_sym: int, n_fft: int, cp_len: int, mod_order: int | None = None, snr_db: float | None = None):
         import numpy as np
+        if mod_order is None:
+            if self._ctrl is not None and snr_db is not None:
+                mcs = self.ctrl_phy5g_mcs_select(float(snr_db))
+                mod_order = {0: 2, 1: 4, 2: 6}.get(mcs, 4)
+            else:
+                mod_order = 4
         arr = np.ascontiguousarray(rx_sig, dtype=np.complex128)
         re = np.ascontiguousarray(arr.real, dtype=np.float64)
         im = np.ascontiguousarray(arr.imag, dtype=np.float64)
         eq_re = np.zeros((n_sym, n_fft), dtype=np.float64)
         eq_im = np.zeros((n_sym, n_fft), dtype=np.float64)
-        bits = np.zeros(n_sym * n_fft * mod_order, dtype=np.uint8)
+        bits = np.zeros(n_sym * n_fft * int(mod_order), dtype=np.uint8)
         self._lib.aura_phy5g_ofdm_demod(
-            n_sym, n_fft, cp_len, mod_order, re.ctypes.data, im.ctypes.data,
+            n_sym, n_fft, cp_len, int(mod_order), re.ctypes.data, im.ctypes.data,
             eq_re.ctypes.data, eq_im.ctypes.data, bits.ctypes.data,
         )
         return eq_re + 1j * eq_im, bits
@@ -2117,13 +2248,31 @@ class Aura:
         return out
 
     def ctrl_phy5g_mcs_select(self, snr_db: float) -> int:
-        return int(self._ctrl.aura_ctrl_phy5g_mcs_select(float(snr_db)))
+        return self._record_ctrl("phy5g_mcs_select", int(self._ctrl.aura_ctrl_phy5g_mcs_select(float(snr_db))), snr_db=snr_db)
 
     def ctrl_net_rss_queue(self, rss_hash: int, n_queues: int) -> int:
-        return int(self._ctrl.aura_ctrl_net_rss_queue(int(rss_hash & 0x7FFFFFFF), int(n_queues)))
+        return self._record_ctrl("net_rss_queue", int(self._ctrl.aura_ctrl_net_rss_queue(int(rss_hash & 0x7FFFFFFF), int(n_queues))), n_queues=n_queues)
 
     def ctrl_route_ecmp_select(self, flow_hash: int, n_paths: int) -> int:
-        return int(self._ctrl.aura_ctrl_route_ecmp_select(int(flow_hash & 0x7FFFFFFF), int(n_paths)))
+        return self._record_ctrl("route_ecmp_select", int(self._ctrl.aura_ctrl_route_ecmp_select(int(flow_hash & 0x7FFFFFFF), int(n_paths))), n_paths=n_paths)
+
+    def net_dispatch_rss_auto(self, pkts, n_queues: int = 8):
+        """Parses IPv4 packets in libaura.so and assigns RSS RX queues via init.ae."""
+        metas = self.net_parse_ipv4_batch(pkts)
+        if self._ctrl is not None:
+            queues = [self.ctrl_net_rss_queue(int(m.rss_hash), int(n_queues)) for m in metas]
+        else:
+            queues = [int(m.rss_hash) % max(int(n_queues), 1) for m in metas]
+        return metas, queues
+
+    def route_ecmp_dispatch_auto(self, route_prefixes, route_lens, route_nexthops, lookup_ips, flow_hashes, n_paths: int = 4):
+        """Runs LPM lookup in libaura.so and selects ECMP path indices via init.ae."""
+        nhs = self.route_lpm_ipv4_batch(route_prefixes, route_lens, route_nexthops, lookup_ips)
+        if self._ctrl is not None:
+            ecmp = [self.ctrl_route_ecmp_select(int(h), int(n_paths)) for h in flow_hashes]
+        else:
+            ecmp = [int(h) % max(int(n_paths), 1) for h in flow_hashes]
+        return nhs, ecmp
 
 
     # -------- v1.4 Robotics Wrappers (SLAM, 3D ICP, EKF Fusion, A* Plan) --------
@@ -2157,16 +2306,29 @@ class Aura:
             int(max_iter), float(tol), float(max_corr_dist),
             R.ctypes.data, t.ctypes.data, ctypes.byref(rmse), ctypes.byref(it),
         )
+        if self._ctrl is not None:
+            self.ctrl_rob_icp_converged(rmse.value, rmse.value, tol, it.value, max_iter)
         return R, t, rmse.value, it.value
 
     def rob_ekf_fuse_2d(self, dt, init_state, imu_accel, imu_yawrate,
-                        gps_xy=None, gps_valid=None, q_accel=0.2, q_yawrate=0.01, r_gps=2.0):
+                        gps_xy=None, gps_valid=None, q_accel=0.2, q_yawrate=0.01, r_gps=2.0,
+                        chi2_gate: float | None = None):
         import numpy as np
         s0 = np.ascontiguousarray(init_state, dtype=np.float64)
         ia = np.ascontiguousarray(imu_accel, dtype=np.float64)
         iw = np.ascontiguousarray(imu_yawrate, dtype=np.float64)
         gxy = np.ascontiguousarray(gps_xy, dtype=np.float64) if gps_xy is not None else None
-        gv = np.ascontiguousarray(gps_valid, dtype=np.uint8) if gps_valid is not None else None
+        gv = np.ascontiguousarray(gps_valid, dtype=np.uint8).copy() if gps_valid is not None else None
+        if chi2_gate is not None and gxy is not None and gv is not None and self._ctrl is not None:
+            dr = self.rob_ekf_fuse_2d(dt, s0, ia, iw, gps_xy=None, gps_valid=None, q_accel=q_accel, q_yawrate=q_yawrate, r_gps=r_gps)
+            inv_r = 1.0 / max(float(r_gps), 1e-6)
+            for k in range(len(gv)):
+                if gv[k]:
+                    dx = float(gxy[k, 0] - dr[k, 0])
+                    dy = float(gxy[k, 1] - dr[k, 1])
+                    innov_sq = (dx * dx + dy * dy) * inv_r
+                    if not self.ctrl_rob_ekf_mahalanobis_gate(innov_sq, float(chi2_gate)):
+                        gv[k] = 0
         out = np.zeros((len(ia), 4), dtype=np.float64)
         self._lib.aura_rob_ekf_fuse_2d(
             len(ia), float(dt), s0.ctypes.data, ia.ctypes.data, iw.ctypes.data,
@@ -2191,13 +2353,20 @@ class Aura:
         return buf[:plen.value].copy(), cost.value
 
     def ctrl_rob_icp_converged(self, prev_rmse: float, cur_rmse: float, tol: float, it: int, max_iter: int) -> bool:
-        return bool(self._ctrl.aura_ctrl_rob_icp_converged(float(prev_rmse), float(cur_rmse), float(tol), int(it), int(max_iter)))
+        return self._record_ctrl("rob_icp_converged", bool(self._ctrl.aura_ctrl_rob_icp_converged(float(prev_rmse), float(cur_rmse), float(tol), int(it), int(max_iter))), cur_rmse=cur_rmse, it=it)
 
     def ctrl_rob_ekf_mahalanobis_gate(self, innov_sq: float, chi2_thresh: float = 9.21) -> bool:
-        return bool(self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate(float(innov_sq), float(chi2_thresh)))
+        return self._record_ctrl("rob_ekf_mahalanobis_gate", bool(self._ctrl.aura_ctrl_rob_ekf_mahalanobis_gate(float(innov_sq), float(chi2_thresh))), innov_sq=innov_sq)
 
     def ctrl_rob_plan_safety_speed(self, min_obs_dist: float, max_speed: float, stop_dist: float = 0.5) -> float:
-        return float(self._ctrl.aura_ctrl_rob_plan_safety_speed(float(min_obs_dist), float(max_speed), float(stop_dist)))
+        return self._record_ctrl("rob_plan_safety_speed", float(self._ctrl.aura_ctrl_rob_plan_safety_speed(float(min_obs_dist), float(max_speed), float(stop_dist))), min_obs_dist=min_obs_dist, max_speed=max_speed)
+
+    def rob_plan_velocity_auto(self, occ_grid, sx: int, sy: int, gx: int, gy: int,
+                               min_obs_dist: float, max_speed: float = 5.0, stop_dist: float = 0.5):
+        """Plans 2D A* path in libaura.so and governs safe speed via init.ae."""
+        path, cost = self.rob_astar_2d(occ_grid, sx, sy, gx, gy)
+        speed = self.ctrl_rob_plan_safety_speed(min_obs_dist, max_speed, stop_dist) if self._ctrl is not None else max_speed
+        return path, cost, speed
 
 
     # -------- v1.5 Pro Cross-Cutting Wrappers --------
@@ -2207,17 +2376,22 @@ class Aura:
         x = np.ascontiguousarray(x0, dtype=np.float64).copy()
         n = len(x)
 
+        last_gnorm = [0.0]
+
         @AURA_OPT_FG_CB
         def _cb(dim, x_ptr, g_ptr, _ud):
             x_np = np.ctypeslib.as_array(x_ptr, shape=(dim,))
             fval, g_np = fg_fn(x_np)
             g_arr = np.ctypeslib.as_array(g_ptr, shape=(dim,))
             g_arr[:] = g_np
+            last_gnorm[0] = float(np.linalg.norm(g_arr))
             return float(fval)
 
         fv = ctypes.c_double(0.0)
         it = ctypes.c_int(0)
         self._lib.aura_opt_lbfgs(n, x.ctypes.data, _cb, None, int(m_history), int(max_iter), float(grad_tol), ctypes.byref(fv), ctypes.byref(it))
+        if self._ctrl is not None:
+            self.ctrl_opt_lbfgs_converged(last_gnorm[0], grad_tol, it.value, max_iter)
         return x, fv.value, it.value
 
     def sig_stft(self, signal, n_fft: int = 256, hop_len: int = 128):
@@ -2248,10 +2422,16 @@ class Aura:
         self._lib.aura_rob_voxel_downsample_3d(len(p), p.ctypes.data, float(voxel_size), cap, out.ctypes.data, ctypes.byref(on))
         return out[:on.value].copy()
 
-    def rob_rrt_star_2d(self, occ_grid, sx, sy, gx, gy, step_size=4.0, rewire_radius=10.0, max_iters=1500, seed=42):
+    def rob_rrt_star_2d(self, occ_grid, sx, sy, gx, gy, step_size=None, rewire_radius=None, max_iters=1500, seed=42):
+        import math
         import numpy as np
         occ = np.ascontiguousarray(occ_grid, dtype=np.uint8)
         h, w = occ.shape
+        if step_size is None:
+            diag = math.hypot(float(w), float(h))
+            step_size = self.ctrl_rob_rrt_step(diag) if self._ctrl is not None else 4.0
+        if rewire_radius is None:
+            rewire_radius = float(step_size) * 2.5
         buf = np.zeros((max_iters + 2, 2), dtype=np.float64)
         plen = ctypes.c_int(0)
         cost = ctypes.c_double(0.0)
@@ -2280,7 +2460,7 @@ class Aura:
         return root
 
     def ctrl_opt_lbfgs_converged(self, grad_norm: float, tol: float, it: int, max_iter: int) -> bool:
-        return bool(self._ctrl.aura_ctrl_opt_lbfgs_converged(float(grad_norm), float(tol), int(it), int(max_iter)))
+        return self._record_ctrl("opt_lbfgs_converged", bool(self._ctrl.aura_ctrl_opt_lbfgs_converged(float(grad_norm), float(tol), int(it), int(max_iter))), grad_norm=grad_norm, it=it)
 
     def ctrl_rob_rrt_step(self, map_diag: float) -> float:
-        return float(self._ctrl.aura_ctrl_rob_rrt_step(float(map_diag)))
+        return self._record_ctrl("rob_rrt_step", float(self._ctrl.aura_ctrl_rob_rrt_step(float(map_diag))), map_diag=map_diag)
