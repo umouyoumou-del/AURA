@@ -986,6 +986,51 @@ AURA_API int aura_zk_msm_bn254(
     uint64_t out_y[4],
     int* out_is_inf);
 
+
+/* ============================================================================
+ * AURA v1.2 Real-Time Image & Video Processing (SR, Denoise, Stabilize, Filters)
+ * ============================================================================ */
+
+AURA_API int aura_vid_superres_2d(
+    const float* in_rgb,
+    int in_w, int in_h,
+    int out_w, int out_h,
+    float sharpness,
+    float* out_rgb);
+
+AURA_API int aura_vid_denoise_bilateral(
+    const float* in_rgb,
+    int w, int h,
+    int radius,
+    float sigma_space,
+    float sigma_color,
+    float* out_rgb);
+
+AURA_API int aura_vid_denoise_nlm(
+    const float* in_rgb,
+    int w, int h,
+    int patch_r,
+    int search_r,
+    float h_strength,
+    float* out_rgb);
+
+AURA_API int aura_vid_stabilize_seq(
+    int n_frames,
+    int w, int h,
+    const float* in_frames,
+    int smooth_radius,
+    float* out_frames,
+    double* out_raw_shifts,
+    double* out_corr_shifts);
+
+/* filter_type: 0=ACES Color Grade, 1=Gaussian Blur, 2=Unsharp Mask, 3=Sobel Edge */
+AURA_API int aura_vid_filter_2d(
+    const float* in_rgb,
+    int w, int h,
+    int filter_type,
+    float p0, float p1, float p2, float p3,
+    float* out_rgb);
+
 #ifdef __cplusplus
 }
 #endif

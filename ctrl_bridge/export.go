@@ -265,3 +265,20 @@ func aura_ctrl_zk_msm_window_bits(nPoints C.int) C.int {
 func aura_ctrl_zk_ntt_pad_size(lenA C.int, lenB C.int) C.int {
 	return C.int(ctrl_zk_ntt_pad_size(int(lenA), int(lenB)))
 }
+
+// ---- v1.2 Video Processing Control Plane ----
+
+//export aura_ctrl_vid_denoise_strength
+func aura_ctrl_vid_denoise_strength(noiseSigma C.double) C.double {
+	return C.double(ctrl_vid_denoise_strength(float64(noiseSigma)))
+}
+
+//export aura_ctrl_vid_stab_radius
+func aura_ctrl_vid_stab_radius(fps C.double, jitterPx C.double) C.int {
+	return C.int(ctrl_vid_stab_radius(float64(fps), float64(jitterPx)))
+}
+
+//export aura_ctrl_vid_sr_sharpness
+func aura_ctrl_vid_sr_sharpness(scale C.double) C.double {
+	return C.double(ctrl_vid_sr_sharpness(float64(scale)))
+}

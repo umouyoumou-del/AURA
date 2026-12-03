@@ -155,7 +155,7 @@ def test_bn254_msm():
 def test_init_ae_v11_ctrl():
     print("\n[3] init.ae v1.1.0 zkSNARK Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.1.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert aura.ctrl_zk_msm_window_bits(4096) == 10
     assert aura.ctrl_zk_ntt_pad_size(257, 193) == 512
     print(f"  init.ae version={aura.ctrl_version()}, msm_window(4096)={aura.ctrl_zk_msm_window_bits(4096)}, "

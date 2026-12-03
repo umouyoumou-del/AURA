@@ -610,6 +610,35 @@ class Aura:
         ]
         self._lib.aura_zk_msm_bn254.restype = ctypes.c_int
 
+
+        # ---- v1.2 Image & Video Processing Kernels ----
+        self._lib.aura_vid_superres_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_superres_2d.restype = ctypes.c_int
+
+        self._lib.aura_vid_denoise_bilateral.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_denoise_bilateral.restype = ctypes.c_int
+
+        self._lib.aura_vid_denoise_nlm.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_denoise_nlm.restype = ctypes.c_int
+
+        self._lib.aura_vid_stabilize_seq.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_stabilize_seq.restype = ctypes.c_int
+
+        self._lib.aura_vid_filter_2d.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_filter_2d.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -658,6 +687,12 @@ class Aura:
                 self._ctrl.aura_ctrl_zk_msm_window_bits.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_zk_ntt_pad_size.argtypes = [ctypes.c_int, ctypes.c_int]
                 self._ctrl.aura_ctrl_zk_ntt_pad_size.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_vid_denoise_strength.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_vid_denoise_strength.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_vid_stab_radius.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_vid_stab_radius.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_vid_sr_sharpness.argtypes = [ctypes.c_double]
+                self._ctrl.aura_ctrl_vid_sr_sharpness.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
 
@@ -1764,3 +1799,57 @@ class Aura:
 
     def ctrl_zk_ntt_pad_size(self, len_a: int, len_b: int) -> int:
         return int(self._ctrl.aura_ctrl_zk_ntt_pad_size(int(len_a), int(len_b)))
+
+
+    # -------- v1.2 Image & Video Processing Wrappers --------
+
+    def vid_superres(self, img_rgb, out_w: int, out_h: int, sharpness: float = 0.55):
+        import numpy as np
+        arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
+        h, w, _ = arr.shape
+        out = np.zeros((out_h, out_w, 3), dtype=np.float32)
+        self._lib.aura_vid_superres_2d(arr.ctypes.data, w, h, int(out_w), int(out_h), float(sharpness), out.ctypes.data)
+        return out
+
+    def vid_denoise_bilateral(self, img_rgb, radius: int = 3, sigma_space: float = 2.5, sigma_color: float = 0.15):
+        import numpy as np
+        arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
+        h, w, _ = arr.shape
+        out = np.zeros_like(arr)
+        self._lib.aura_vid_denoise_bilateral(arr.ctypes.data, w, h, int(radius), float(sigma_space), float(sigma_color), out.ctypes.data)
+        return out
+
+    def vid_denoise_nlm(self, img_rgb, patch_r: int = 2, search_r: int = 5, h_strength: float = 0.10):
+        import numpy as np
+        arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
+        h, w, _ = arr.shape
+        out = np.zeros_like(arr)
+        self._lib.aura_vid_denoise_nlm(arr.ctypes.data, w, h, int(patch_r), int(search_r), float(h_strength), out.ctypes.data)
+        return out
+
+    def vid_stabilize_seq(self, frames_rgb, smooth_radius: int = 5):
+        import numpy as np
+        arr = np.ascontiguousarray(frames_rgb, dtype=np.float32)
+        nf, h, w, _ = arr.shape
+        out = np.zeros_like(arr)
+        raw_s = np.zeros((nf, 2), dtype=np.float64)
+        corr_s = np.zeros((nf, 2), dtype=np.float64)
+        self._lib.aura_vid_stabilize_seq(nf, w, h, arr.ctypes.data, int(smooth_radius), out.ctypes.data, raw_s.ctypes.data, corr_s.ctypes.data)
+        return out, raw_s, corr_s
+
+    def vid_filter(self, img_rgb, filter_type: int = 0, p0: float = 0.0, p1: float = 1.0, p2: float = 1.0, p3: float = 0.0):
+        import numpy as np
+        arr = np.ascontiguousarray(img_rgb, dtype=np.float32)
+        h, w, _ = arr.shape
+        out = np.zeros_like(arr)
+        self._lib.aura_vid_filter_2d(arr.ctypes.data, w, h, int(filter_type), float(p0), float(p1), float(p2), float(p3), out.ctypes.data)
+        return out
+
+    def ctrl_vid_denoise_strength(self, noise_sigma: float) -> float:
+        return float(self._ctrl.aura_ctrl_vid_denoise_strength(float(noise_sigma)))
+
+    def ctrl_vid_stab_radius(self, fps: float, jitter_px: float) -> int:
+        return int(self._ctrl.aura_ctrl_vid_stab_radius(float(fps), float(jitter_px)))
+
+    def ctrl_vid_sr_sharpness(self, scale: float) -> float:
+        return float(self._ctrl.aura_ctrl_vid_sr_sharpness(float(scale)))
