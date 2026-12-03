@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v0.7.0
+# AURA (Aether Unified Runtime Architecture) v0.8.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "0.7.0-init.ae"
+    return "0.8.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 0.7.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 0.8.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -268,3 +268,39 @@ def ctrl_mri_fista_next_t(t_curr: float) -> float:
         r = 0.5 * (r + x / r)
         i = i + 1
     return 0.5 * (1.0 + r)
+
+# ==============================================================================
+# v0.8 CPU Control Plane — OptiX Path Tracing, Denoising & Volume Rendering
+# ==============================================================================
+
+def ctrl_rt_rr_prob(max_throughput: float, bounce: int, min_bounces: int = 2) -> float:
+    """Russian Roulette path survival probability."""
+    if bounce < min_bounces:
+        return 1.0
+    p = max_throughput
+    if p > 0.95:
+        p = 0.95
+    if p < 0.0:
+        p = 0.0
+    return p
+
+def ctrl_rt_denoise_passes(spp: int) -> int:
+    """Adaptive A-Trous wavelet pass count based on sample count per pixel."""
+    if spp <= 4:
+        return 5
+    if spp <= 16:
+        return 4
+    if spp <= 64:
+        return 3
+    return 2
+
+def ctrl_rt_vol_step(voxel_size: float, max_sigma_t: float) -> float:
+    """Adaptive Beer-Lambert ray-marching step size (optical depth per step <= 0.1)."""
+    s = voxel_size * 0.5
+    if max_sigma_t > 1e-6:
+        opt_s = 0.1 / max_sigma_t
+        if opt_s < s:
+            s = opt_s
+    if s < 0.005:
+        s = 0.005
+    return s

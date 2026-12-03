@@ -721,6 +721,70 @@ AURA_API int aura_mri_sense_cg_2d(
     double* out_im,
     int* out_iters);
 
+
+/* ============================================================================
+ * AURA v0.8 Rendering Kernels (OptiX-style Path Tracing, Denoising, Volume)
+ * ============================================================================ */
+
+typedef struct {
+    float albedo[3];
+    float emission[3];
+    float roughness;
+    float metallic;
+    float ior;
+    int32_t mat_type; /* 0 = Lambertian, 1 = Metal/GGX, 2 = Dielectric Glass */
+} aura_rt_material_t;
+
+AURA_API int aura_rt_pathtrace_bvh(
+    int width, int height,
+    int spp, int max_bounces,
+    const float cam_pos[3],
+    const float cam_lookat[3],
+    const float cam_up[3],
+    float fov_y_deg,
+    const float sky_rgb[3],
+    int n_verts, const float* verts,
+    int n_tris, const int32_t* tris, const int32_t* mat_ids,
+    int n_mats, const aura_rt_material_t* mats,
+    float* out_rgb,
+    float* out_albedo,
+    float* out_normal,
+    float* out_depth);
+
+AURA_API int aura_rt_denoise_atrous(
+    int width, int height,
+    const float* noisy_rgb,
+    const float* albedo,
+    const float* normal,
+    const float* depth,
+    int n_passes,
+    float sigma_c,
+    float sigma_n,
+    float sigma_z,
+    float* out_rgb);
+
+AURA_API int aura_rt_volume_render(
+    int width, int height,
+    int nx, int ny, int nz,
+    const float* density,
+    const float* emission,
+    const float bmin_arr[3],
+    const float bmax_arr[3],
+    const float cam_pos[3],
+    const float cam_lookat[3],
+    const float cam_up[3],
+    float fov_y_deg,
+    float sigma_s,
+    float sigma_a,
+    float hg_g,
+    const float light_dir_arr[3],
+    const float light_rgb_arr[3],
+    const float bg_rgb_arr[3],
+    int mode,
+    int spp,
+    float step_size,
+    float* out_rgb);
+
 #ifdef __cplusplus
 }
 #endif

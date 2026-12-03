@@ -55,6 +55,17 @@ INTEGRAND_CALLBACK = ctypes.CFUNCTYPE(
 )
 
 
+
+class AuraRTMaterial(ctypes.Structure):
+    _fields_ = [
+        ("albedo", ctypes.c_float * 3),
+        ("emission", ctypes.c_float * 3),
+        ("roughness", ctypes.c_float),
+        ("metallic", ctypes.c_float),
+        ("ior", ctypes.c_float),
+        ("mat_type", ctypes.c_int32),
+    ]
+
 class Aura:
     def __init__(self, lib_path: str | Path | None = None) -> None:
         if lib_path is None:
@@ -431,6 +442,33 @@ class Aura:
         self._lib.aura_mri_sense_cg_2d.restype = ctypes.c_int
 
 
+
+        # ---- v0.8 Rendering Kernels (Path Tracing, Denoising, Volume) ----
+        self._lib.aura_rt_pathtrace_bvh.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rt_pathtrace_bvh.restype = ctypes.c_int
+
+        self._lib.aura_rt_denoise_atrous.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_rt_denoise_atrous.restype = ctypes.c_int
+
+        self._lib.aura_rt_volume_render.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float,
+            ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_void_p,
+        ]
+        self._lib.aura_rt_volume_render.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -457,6 +495,12 @@ class Aura:
                 self._ctrl.aura_ctrl_ct_plan_mode.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_mri_fista_next_t.argtypes = [ctypes.c_double]
                 self._ctrl.aura_ctrl_mri_fista_next_t.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_rt_rr_prob.argtypes = [ctypes.c_double, ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_rt_rr_prob.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_rt_denoise_passes.argtypes = [ctypes.c_int]
+                self._ctrl.aura_ctrl_rt_denoise_passes.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rt_vol_step.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_rt_vol_step.restype = ctypes.c_double
             except OSError:
                 self._ctrl = None
 
@@ -1245,3 +1289,93 @@ class Aura:
         if mode == 0:
             return self.ct_fbp_2d(sino, angles_rad, n=n, filter_type=0), "fbp"
         return self.ct_sart_2d(sino, angles_rad, n=n, n_iters=15, relax=0.5, tv_lambda=0.005, non_negative=True), "sart_tv"
+
+
+    # -------- v0.8 Rendering Wrappers (OptiX-style Path Tracing, Denoising, Volume) --------
+
+    def rt_pathtrace_bvh(self, width, height, spp, max_bounces,
+                         cam_pos, cam_lookat, cam_up, fov_y_deg, sky_rgb,
+                         verts, tris, mat_ids, materials):
+        import numpy as np
+        cp = (ctypes.c_float * 3)(*cam_pos)
+        cl = (ctypes.c_float * 3)(*cam_lookat)
+        cu = (ctypes.c_float * 3)(*cam_up)
+        sk = (ctypes.c_float * 3)(*sky_rgb)
+        verts = np.ascontiguousarray(verts, dtype=np.float32)
+        tris = np.ascontiguousarray(tris, dtype=np.int32)
+        mat_ids = np.ascontiguousarray(mat_ids, dtype=np.int32)
+        mats_arr = (AuraRTMaterial * len(materials))()
+        for i, m in enumerate(materials):
+            mats_arr[i].albedo = (ctypes.c_float * 3)(*m.get("albedo", (0.8, 0.8, 0.8)))
+            mats_arr[i].emission = (ctypes.c_float * 3)(*m.get("emission", (0.0, 0.0, 0.0)))
+            mats_arr[i].roughness = float(m.get("roughness", 1.0))
+            mats_arr[i].metallic = float(m.get("metallic", 0.0))
+            mats_arr[i].ior = float(m.get("ior", 1.5))
+            mats_arr[i].mat_type = int(m.get("mat_type", 0))
+        rgb = np.zeros((height, width, 3), dtype=np.float32)
+        alb = np.zeros((height, width, 3), dtype=np.float32)
+        nrm = np.zeros((height, width, 3), dtype=np.float32)
+        dep = np.zeros((height, width), dtype=np.float32)
+        self._lib.aura_rt_pathtrace_bvh(
+            int(width), int(height), int(spp), int(max_bounces),
+            ctypes.byref(cp), ctypes.byref(cl), ctypes.byref(cu), float(fov_y_deg), ctypes.byref(sk),
+            len(verts), verts.ctypes.data, len(tris), tris.ctypes.data, mat_ids.ctypes.data,
+            len(materials), ctypes.byref(mats_arr),
+            rgb.ctypes.data, alb.ctypes.data, nrm.ctypes.data, dep.ctypes.data,
+        )
+        return rgb, alb, nrm, dep
+
+    def rt_denoise_atrous(self, noisy_rgb, albedo=None, normal=None, depth=None,
+                          n_passes=4, sigma_c=0.45, sigma_n=64.0, sigma_z=0.5):
+        import numpy as np
+        noisy = np.ascontiguousarray(noisy_rgb, dtype=np.float32)
+        h, w, _ = noisy.shape
+        alb_p = np.ascontiguousarray(albedo, dtype=np.float32) if albedo is not None else None
+        nrm_p = np.ascontiguousarray(normal, dtype=np.float32) if normal is not None else None
+        dep_p = np.ascontiguousarray(depth, dtype=np.float32) if depth is not None else None
+        out = np.zeros_like(noisy)
+        self._lib.aura_rt_denoise_atrous(
+            w, h, noisy.ctypes.data,
+            alb_p.ctypes.data if alb_p is not None else None,
+            nrm_p.ctypes.data if nrm_p is not None else None,
+            dep_p.ctypes.data if dep_p is not None else None,
+            int(n_passes), float(sigma_c), float(sigma_n), float(sigma_z), out.ctypes.data,
+        )
+        return out
+
+    def rt_volume_render(self, width, height, density, bmin, bmax,
+                         cam_pos, cam_lookat, cam_up, fov_y_deg,
+                         sigma_s, sigma_a, hg_g, light_dir, light_rgb, bg_rgb,
+                         mode=0, spp=16, step_size=0.02, emission=None):
+        import numpy as np
+        dens = np.ascontiguousarray(density, dtype=np.float32)
+        nz, ny, nx = dens.shape
+        em = np.ascontiguousarray(emission, dtype=np.float32) if emission is not None else None
+        bm0 = (ctypes.c_float * 3)(*bmin)
+        bm1 = (ctypes.c_float * 3)(*bmax)
+        cp = (ctypes.c_float * 3)(*cam_pos)
+        cl = (ctypes.c_float * 3)(*cam_lookat)
+        cu = (ctypes.c_float * 3)(*cam_up)
+        ld = (ctypes.c_float * 3)(*light_dir)
+        lr = (ctypes.c_float * 3)(*light_rgb)
+        bg = (ctypes.c_float * 3)(*bg_rgb)
+        out = np.zeros((height, width, 3), dtype=np.float32)
+        self._lib.aura_rt_volume_render(
+            int(width), int(height), nx, ny, nz,
+            dens.ctypes.data, em.ctypes.data if em is not None else None,
+            ctypes.byref(bm0), ctypes.byref(bm1),
+            ctypes.byref(cp), ctypes.byref(cl), ctypes.byref(cu), float(fov_y_deg),
+            float(sigma_s), float(sigma_a), float(hg_g),
+            ctypes.byref(ld), ctypes.byref(lr), ctypes.byref(bg),
+            int(mode), int(spp), float(step_size), out.ctypes.data,
+        )
+        return out
+
+    def ctrl_rt_rr_prob(self, max_throughput: float, bounce: int, min_bounces: int = 2) -> float:
+        return float(self._ctrl.aura_ctrl_rt_rr_prob(float(max_throughput), int(bounce), int(min_bounces)))
+
+    def ctrl_rt_denoise_passes(self, spp: int) -> int:
+        return int(self._ctrl.aura_ctrl_rt_denoise_passes(int(spp)))
+
+    def ctrl_rt_vol_step(self, voxel_size: float, max_sigma_t: float) -> float:
+        return float(self._ctrl.aura_ctrl_rt_vol_step(float(voxel_size), float(max_sigma_t)))

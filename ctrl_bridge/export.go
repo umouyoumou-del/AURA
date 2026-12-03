@@ -199,3 +199,20 @@ func aura_ctrl_ct_plan_mode(nAngles C.int, imgSize C.int) C.int {
 func aura_ctrl_mri_fista_next_t(tCurr C.double) C.double {
 	return C.double(ctrl_mri_fista_next_t(float64(tCurr)))
 }
+
+// ---- v0.8 Rendering Control Plane ----
+
+//export aura_ctrl_rt_rr_prob
+func aura_ctrl_rt_rr_prob(maxThroughput C.double, bounce C.int, minBounces C.int) C.double {
+	return C.double(ctrl_rt_rr_prob(float64(maxThroughput), int(bounce), int(minBounces)))
+}
+
+//export aura_ctrl_rt_denoise_passes
+func aura_ctrl_rt_denoise_passes(spp C.int) C.int {
+	return C.int(ctrl_rt_denoise_passes(int(spp)))
+}
+
+//export aura_ctrl_rt_vol_step
+func aura_ctrl_rt_vol_step(voxelSize C.double, maxSigmaT C.double) C.double {
+	return C.double(ctrl_rt_vol_step(float64(voxelSize), float64(maxSigmaT)))
+}
