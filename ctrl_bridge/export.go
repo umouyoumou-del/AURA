@@ -337,3 +337,33 @@ func aura_ctrl_opt_lbfgs_converged(gradNorm C.double, tol C.double, iterIdx C.in
 func aura_ctrl_rob_rrt_step(mapDiag C.double) C.double {
 	return C.double(ctrl_rob_rrt_step(float64(mapDiag)))
 }
+
+//export aura_ctrl_qp_admm_rho
+func aura_ctrl_qp_admm_rho(trace_p C.double, n C.int) C.double {
+	return C.double(ctrl_qp_admm_rho(float64(trace_p), int(n)))
+}
+
+//export aura_ctrl_vec_pq_subspaces
+func aura_ctrl_vec_pq_subspaces(dim C.int, target_compression C.double) C.int {
+	return C.int(ctrl_vec_pq_subspaces(int(dim), float64(target_compression)))
+}
+
+//export aura_ctrl_fin_iv_init_guess
+func aura_ctrl_fin_iv_init_guess(spot C.double, strike C.double, t C.double, price C.double) C.double {
+	return C.double(ctrl_fin_iv_init_guess(float64(spot), float64(strike), float64(t), float64(price)))
+}
+
+//export aura_ctrl_vid_of_pyramid_levels
+func aura_ctrl_vid_of_pyramid_levels(width C.int, height C.int, max_disp C.double) C.int {
+	return C.int(ctrl_vid_of_pyramid_levels(int(width), int(height), float64(max_disp)))
+}
+
+//export aura_ctrl_phy5g_pilot_spacing
+func aura_ctrl_phy5g_pilot_spacing(delay_spread_ns C.double, subc_spacing_khz C.double) C.int {
+	return C.int(ctrl_phy5g_pilot_spacing(float64(delay_spread_ns), float64(subc_spacing_khz)))
+}
+
+//export aura_ctrl_rob_mpc_horizon
+func aura_ctrl_rob_mpc_horizon(speed C.double, dt C.double, lookahead_m C.double) C.int {
+	return C.int(ctrl_rob_mpc_horizon(float64(speed), float64(dt), float64(lookahead_m)))
+}

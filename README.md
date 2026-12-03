@@ -33,3 +33,13 @@ The entire compiled `libaura.so` covering all 12 domain suites is **~732 KB** wi
 make -B          # Zero-warning build of libaura.so and bench_aura
 make test-all    # Run all 13 quantitative verification suites (v0.4 -> v1.5 + init.ae)
 ```
+
+### v1.6.0 Ultra (Cross-Domain Optimization, Finance, Vector PQ, KZG/BLAKE3, Vision, 5G, MPC)
+- **Optimization & Splines**: `aura_opt_qp_admm` (Box/Simplex Convex QP via ADMM + cached Cholesky), `aura_sci_interp_cubic_spline` (Natural Cubic Spline + batch `y`/`dy` eval).
+- **Quantitative Finance**: `aura_fin_implied_vol_batch` (safeguarded Newton-Raphson + bisection IV, ~3.4M opts/s, `< 5e-9` error), `aura_fin_markowitz_frontier` (ADMM Simplex+Box Efficient Frontier).
+- **Vector Search**: `aura_vec_pq_build_search_f32` (Product Quantization `PQ-M×K` codebook training + Asymmetric Distance Computation, 16× compression).
+- **zkSNARK & Cryptography**: `aura_zk_kzg_commit_bn254` & `aura_zk_kzg_open_bn254` (BN254 G1 KZG polynomial commitment & Ruffini quotient opening proof), `aura_crypto_blake3_batch` (official 7-round multi-chunk BLAKE3).
+- **Real-Time Vision**: `aura_vid_optical_flow_lk` (coarse-to-fine Pyramidal Lucas-Kanade dense optical flow).
+- **5G NR PHY**: `aura_phy5g_channel_est_ls_mmse` (DMRS comb pilot LS + Wiener-MMSE smoother + 1-tap MMSE equalization).
+- **Robotics Control**: `aura_rob_mpc_2d_track` (linearized receding-horizon 2D trajectory-tracking MPC via ADMM QP).
+- **Unified `init.ae` Control Plane (`1.6.0-init.ae`)**: 44 exported control-plane functions with automatic orchestration & runtime telemetry (`ctrl_stats()`, `ctrl_last_decision()`).

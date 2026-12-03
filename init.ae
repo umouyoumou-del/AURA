@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.5.0-init.ae"
+    return "1.6.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -517,3 +517,88 @@ def ctrl_rob_rrt_step(map_diag: float) -> float:
     if s > 15.0:
         s = 15.0
     return s
+
+# ==============================================================================
+# v1.6.0 Ultra CPU Control Plane — QP/ADMM, PQ-ADC, IV, Optical Flow, 5G DMRS, MPC
+# ==============================================================================
+
+def ctrl_qp_admm_rho(trace_p: float, n: int) -> float:
+    """Select adaptive ADMM penalty parameter rho from Hessian trace."""
+    if n <= 0:
+        return 1.0
+    avg_diag = trace_p / float(n)
+    if avg_diag < 0.01:
+        return 0.01
+    if avg_diag > 1000.0:
+        return 1000.0
+    return avg_diag
+
+def ctrl_vec_pq_subspaces(dim: int, target_compression: float) -> int:
+    """Select PQ subspace count M dividing dim to meet target compression ratio."""
+    if dim <= 4:
+        return 1
+    # 4 bytes per float / 1 byte per code => compression = (4 * dim) / M => M = (4 * dim) / target
+    raw_m = int((4.0 * float(dim)) / target_compression)
+    if raw_m < 1:
+        raw_m = 1
+    if raw_m > dim:
+        raw_m = dim
+    # Find largest divisor of dim <= raw_m
+    m = raw_m
+    while m > 1:
+        if dim % m == 0:
+            return m
+        m = m - 1
+    return 1
+
+def ctrl_fin_iv_init_guess(spot: float, strike: float, t: float, price: float) -> float:
+    """Brenner-Subrahmanyam initial implied volatility guess."""
+    if spot <= 0.0 or t <= 0.0 or price <= 0.0:
+        return 0.25
+    # sqrt(2*pi / T) * (price / spot), clamped to [0.05, 2.0]
+    g = 2.506628274631 * (price / spot) / (t ** 0.5)
+    if g < 0.05:
+        return 0.05
+    if g > 2.0:
+        return 2.0
+    return g
+
+def ctrl_vid_of_pyramid_levels(width: int, height: int, max_disp: float) -> int:
+    """Choose Lucas-Kanade optical flow pyramid levels for image size and max motion."""
+    lv = 1
+    span = max_disp
+    min_dim = width
+    if height < min_dim:
+        min_dim = height
+    while span > 2.0 and min_dim >= 32 and lv < 5:
+        span = span * 0.5
+        min_dim = int(min_dim / 2)
+        lv = lv + 1
+    return lv
+
+def ctrl_phy5g_pilot_spacing(delay_spread_ns: float, subc_spacing_khz: float) -> int:
+    """Select DMRS comb pilot spacing from channel delay spread & subcarrier spacing."""
+    if delay_spread_ns <= 0.0 or subc_spacing_khz <= 0.0:
+        return 4
+    # Coherence bandwidth approx 1 / (5 * tau_rms) in kHz = 200000 / delay_spread_ns
+    bc_khz = 200000.0 / delay_spread_ns
+    step = int(bc_khz / (4.0 * subc_spacing_khz))
+    if step < 2:
+        return 2
+    if step > 12:
+        return 12
+    return step
+
+def ctrl_rob_mpc_horizon(speed: float, dt: float, lookahead_m: float) -> int:
+    """Choose adaptive MPC prediction horizon H from speed, dt, and lookahead distance."""
+    if dt <= 0.0:
+        return 10
+    v = speed
+    if v < 0.5:
+        v = 0.5
+    h = int((lookahead_m / v) / dt)
+    if h < 5:
+        return 5
+    if h > 30:
+        return 30
+    return h

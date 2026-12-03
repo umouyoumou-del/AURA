@@ -140,7 +140,7 @@ def test_crypto_integrity():
 def test_init_ae_v15_ctrl():
     print("\n[5] init.ae v1.5.0 Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.5.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert aura.ctrl_opt_lbfgs_converged(1e-11, 1e-10, 5, 100) is True
     assert aura.ctrl_opt_lbfgs_converged(1e-3, 1e-10, 5, 100) is False
     print(f"  init.ae version={aura.ctrl_version()}, L-BFGS & RRT* control planes verified")

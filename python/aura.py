@@ -790,6 +790,69 @@ class Aura:
         ]
         self._lib.aura_crypto_merkle_root_sha256.restype = ctypes.c_int
 
+        # v1.6.0 Ultra
+        self._lib.aura_opt_qp_admm.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_opt_qp_admm.restype = ctypes.c_int
+        self._lib.aura_sci_interp_cubic_spline.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_sci_interp_cubic_spline.restype = ctypes.c_int
+        self._lib.aura_fin_implied_vol_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_implied_vol_batch.restype = ctypes.c_int
+        self._lib.aura_fin_markowitz_frontier.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_fin_markowitz_frontier.restype = ctypes.c_int
+        self._lib.aura_vec_pq_build_search_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vec_pq_build_search_f32.restype = ctypes.c_int
+        self._lib.aura_zk_kzg_commit_bn254.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_kzg_commit_bn254.restype = ctypes.c_int
+        self._lib.aura_zk_kzg_open_bn254.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_kzg_open_bn254.restype = ctypes.c_int
+        self._lib.aura_crypto_blake3_batch.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_crypto_blake3_batch.restype = ctypes.c_int
+        self._lib.aura_vid_optical_flow_lk.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_vid_optical_flow_lk.restype = ctypes.c_int
+        self._lib.aura_phy5g_channel_est_ls_mmse.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_phy5g_channel_est_ls_mmse.restype = ctypes.c_int
+        self._lib.aura_rob_mpc_2d_track.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_rob_mpc_2d_track.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -860,6 +923,18 @@ class Aura:
                 self._ctrl.aura_ctrl_opt_lbfgs_converged.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_rob_rrt_step.argtypes = [ctypes.c_double]
                 self._ctrl.aura_ctrl_rob_rrt_step.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_qp_admm_rho.argtypes = [ctypes.c_double, ctypes.c_int]
+                self._ctrl.aura_ctrl_qp_admm_rho.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_vec_pq_subspaces.argtypes = [ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_vec_pq_subspaces.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_fin_iv_init_guess.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_fin_iv_init_guess.restype = ctypes.c_double
+                self._ctrl.aura_ctrl_vid_of_pyramid_levels.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_double]
+                self._ctrl.aura_ctrl_vid_of_pyramid_levels.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_phy5g_pilot_spacing.argtypes = [ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_phy5g_pilot_spacing.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_rob_mpc_horizon.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_double]
+                self._ctrl.aura_ctrl_rob_mpc_horizon.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -1251,7 +1326,7 @@ class Aura:
         )
         return out_re + 1j * out_im
 
-    def md_pme_forces(self, pos, charges, box, rcut, alpha, grid=None, coulomb_k=1.0, target_spacing: float = 0.25):
+    def md_pme_forces(self, pos, charges, box, rcut, alpha, grid=None, coulomb_k=1.0, target_spacing: float = 0.125):
         import numpy as np
         pos = np.ascontiguousarray(pos, dtype=np.float64)
         charges = np.ascontiguousarray(charges, dtype=np.float64)
@@ -2464,3 +2539,230 @@ class Aura:
 
     def ctrl_rob_rrt_step(self, map_diag: float) -> float:
         return self._record_ctrl("rob_rrt_step", float(self._ctrl.aura_ctrl_rob_rrt_step(float(map_diag))), map_diag=map_diag)
+
+
+    # -------- v1.6.0 Ultra Cross-Domain Wrappers (init.ae Auto-Orchestrated) --------
+
+    def ctrl_qp_admm_rho(self, trace_p: float, n: int) -> float:
+        return self._record_ctrl("qp_admm_rho", float(self._ctrl.aura_ctrl_qp_admm_rho(float(trace_p), int(n))), trace_p=trace_p, n=n)
+
+    def ctrl_vec_pq_subspaces(self, dim: int, target_compression: float = 16.0) -> int:
+        return self._record_ctrl("vec_pq_subspaces", int(self._ctrl.aura_ctrl_vec_pq_subspaces(int(dim), float(target_compression))), dim=dim, target_compression=target_compression)
+
+    def ctrl_fin_iv_init_guess(self, spot: float, strike: float, t: float, price: float) -> float:
+        return self._record_ctrl("fin_iv_init_guess", float(self._ctrl.aura_ctrl_fin_iv_init_guess(float(spot), float(strike), float(t), float(price))), spot=spot, t=t)
+
+    def ctrl_vid_of_pyramid_levels(self, width: int, height: int, max_disp: float = 8.0) -> int:
+        return self._record_ctrl("vid_of_pyramid_levels", int(self._ctrl.aura_ctrl_vid_of_pyramid_levels(int(width), int(height), float(max_disp))), width=width, height=height, max_disp=max_disp)
+
+    def ctrl_phy5g_pilot_spacing(self, delay_spread_ns: float = 300.0, subc_spacing_khz: float = 30.0) -> int:
+        return self._record_ctrl("phy5g_pilot_spacing", int(self._ctrl.aura_ctrl_phy5g_pilot_spacing(float(delay_spread_ns), float(subc_spacing_khz))), delay_spread_ns=delay_spread_ns)
+
+    def ctrl_rob_mpc_horizon(self, speed: float, dt: float, lookahead_m: float = 4.0) -> int:
+        return self._record_ctrl("rob_mpc_horizon", int(self._ctrl.aura_ctrl_rob_mpc_horizon(float(speed), float(dt), float(lookahead_m))), speed=speed, dt=dt, lookahead_m=lookahead_m)
+
+    def opt_qp_admm(self, P, q, lb=None, ub=None, use_sum_eq: bool = False, eq_sum: float = 1.0,
+                    rho: float | None = None, max_iter: int = 2000, tol: float = 1e-8):
+        import numpy as np
+        Pm = np.ascontiguousarray(P, dtype=np.float64)
+        qv = np.ascontiguousarray(q, dtype=np.float64)
+        n = len(qv)
+        lb_a = np.ascontiguousarray(lb, dtype=np.float64) if lb is not None else None
+        ub_a = np.ascontiguousarray(ub, dtype=np.float64) if ub is not None else None
+        if rho is None:
+            tr = float(np.trace(Pm))
+            rho = self.ctrl_qp_admm_rho(tr, n) if self._ctrl is not None else max(0.01, tr / max(n, 1))
+        out_x = np.zeros(n, dtype=np.float64)
+        obj = ctypes.c_double(0.0)
+        it = ctypes.c_int(0)
+        rc = self._lib.aura_opt_qp_admm(
+            n, Pm.ctypes.data, qv.ctypes.data,
+            lb_a.ctypes.data if lb_a is not None else None,
+            ub_a.ctypes.data if ub_a is not None else None,
+            1 if use_sum_eq else 0, float(eq_sum), float(rho), int(max_iter), float(tol),
+            out_x.ctypes.data, ctypes.byref(obj), ctypes.byref(it),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_opt_qp_admm failed with code {rc}")
+        return out_x, obj.value, it.value
+
+    def sci_interp_cubic_spline(self, x, y, xq, return_deriv: bool = False):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float64)
+        ya = np.ascontiguousarray(y, dtype=np.float64)
+        xqa = np.ascontiguousarray(xq, dtype=np.float64)
+        oy = np.zeros(len(xqa), dtype=np.float64)
+        ody = np.zeros(len(xqa), dtype=np.float64) if return_deriv else None
+        rc = self._lib.aura_sci_interp_cubic_spline(
+            len(xa), xa.ctypes.data, ya.ctypes.data,
+            len(xqa), xqa.ctypes.data, oy.ctypes.data,
+            ody.ctypes.data if ody is not None else None,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_sci_interp_cubic_spline failed with code {rc}")
+        return (oy, ody) if return_deriv else oy
+
+    def fin_implied_vol_batch(self, spot, strike, r, q, T, mkt_price, is_call,
+                              init_guess: float | None = None, tol: float = 1e-10, max_iter: int = 60):
+        import numpy as np
+        s = np.ascontiguousarray(spot, dtype=np.float64)
+        k = np.ascontiguousarray(strike, dtype=np.float64)
+        rv = np.ascontiguousarray(r, dtype=np.float64)
+        qv = np.ascontiguousarray(q, dtype=np.float64)
+        tv = np.ascontiguousarray(T, dtype=np.float64)
+        mp = np.ascontiguousarray(mkt_price, dtype=np.float64)
+        ic = np.ascontiguousarray(is_call, dtype=np.int32)
+        if init_guess is None:
+            if self._ctrl is not None and len(s) > 0:
+                init_guess = self.ctrl_fin_iv_init_guess(float(s[0]), float(k[0]), float(tv[0]), float(mp[0]))
+            else:
+                init_guess = 0.0
+        out = np.zeros(len(s), dtype=np.float64)
+        self._lib.aura_fin_implied_vol_batch(
+            len(s), s.ctypes.data, k.ctypes.data, rv.ctypes.data, qv.ctypes.data,
+            tv.ctypes.data, mp.ctypes.data, ic.ctypes.data,
+            float(init_guess), float(tol), int(max_iter), out.ctypes.data,
+        )
+        return out
+
+    def fin_markowitz_frontier(self, mu, cov, risk_aversions, w_min: float = 0.0, w_max: float = 1.0, rf: float = 0.02):
+        import numpy as np
+        mua = np.ascontiguousarray(mu, dtype=np.float64)
+        cova = np.ascontiguousarray(cov, dtype=np.float64)
+        ra = np.ascontiguousarray(risk_aversions, dtype=np.float64)
+        na = len(mua)
+        np_ = len(ra)
+        if self._ctrl is not None:
+            self.ctrl_qp_admm_rho(float(np.trace(cova)), na)
+        w = np.zeros((np_, na), dtype=np.float64)
+        ret = np.zeros(np_, dtype=np.float64)
+        vol = np.zeros(np_, dtype=np.float64)
+        shp = np.zeros(np_, dtype=np.float64)
+        self._lib.aura_fin_markowitz_frontier(
+            na, mua.ctypes.data, cova.ctypes.data, np_, ra.ctypes.data,
+            float(w_min), float(w_max), float(rf),
+            w.ctypes.data, ret.ctypes.data, vol.ctypes.data, shp.ctypes.data,
+        )
+        return w, ret, vol, shp
+
+    def vec_pq_build_search(self, db, queries, k: int = 10, n_sub: int | None = None,
+                            ks: int = 64, kmeans_iters: int = 12, target_compression: float = 16.0):
+        import numpy as np
+        dba = np.ascontiguousarray(db, dtype=np.float32)
+        qa = np.ascontiguousarray(queries, dtype=np.float32)
+        n_db, dim = dba.shape
+        if n_sub is None:
+            n_sub = self.ctrl_vec_pq_subspaces(dim, target_compression) if self._ctrl is not None else max(1, dim // 4)
+        ids = np.zeros((len(qa), k), dtype=np.int32)
+        dists = np.zeros((len(qa), k), dtype=np.float32)
+        rc = self._lib.aura_vec_pq_build_search_f32(
+            n_db, len(qa), dim, int(k), int(n_sub), int(ks), int(kmeans_iters),
+            dba.ctypes.data, qa.ctypes.data, ids.ctypes.data, dists.ctypes.data,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_vec_pq_build_search_f32 failed with code {rc}")
+        return ids, dists
+
+    def zk_kzg_commit_bn254(self, srs_x, srs_y, coeffs, window_bits: int = 0):
+        import numpy as np
+        sx = np.ascontiguousarray(srs_x, dtype=np.uint64)
+        sy = np.ascontiguousarray(srs_y, dtype=np.uint64)
+        cf = np.ascontiguousarray(coeffs, dtype=np.uint64)
+        if int(window_bits) <= 0 and self._ctrl is not None:
+            window_bits = self.ctrl_zk_msm_window_bits(len(cf))
+        ox = np.zeros(4, dtype=np.uint64)
+        oy = np.zeros(4, dtype=np.uint64)
+        is_inf = ctypes.c_int(0)
+        self._lib.aura_zk_kzg_commit_bn254(
+            len(cf), sx.ctypes.data, sy.ctypes.data, cf.ctypes.data,
+            int(window_bits), ox.ctypes.data, oy.ctypes.data, ctypes.byref(is_inf),
+        )
+        return ox, oy, bool(is_inf.value)
+
+    def zk_kzg_open_bn254(self, srs_x, srs_y, coeffs, z_point, window_bits: int = 0):
+        import numpy as np
+        sx = np.ascontiguousarray(srs_x, dtype=np.uint64)
+        sy = np.ascontiguousarray(srs_y, dtype=np.uint64)
+        cf = np.ascontiguousarray(coeffs, dtype=np.uint64)
+        zp = np.ascontiguousarray(z_point, dtype=np.uint64)
+        if int(window_bits) <= 0 and self._ctrl is not None:
+            window_bits = self.ctrl_zk_msm_window_bits(max(1, len(cf) - 1))
+        ev = np.zeros(4, dtype=np.uint64)
+        px = np.zeros(4, dtype=np.uint64)
+        py = np.zeros(4, dtype=np.uint64)
+        pinf = ctypes.c_int(0)
+        self._lib.aura_zk_kzg_open_bn254(
+            len(cf), sx.ctypes.data, sy.ctypes.data, cf.ctypes.data, zp.ctypes.data,
+            int(window_bits), ev.ctypes.data, px.ctypes.data, py.ctypes.data, ctypes.byref(pinf),
+        )
+        return ev, px, py, bool(pinf.value)
+
+    def crypto_blake3_batch(self, msgs):
+        import numpy as np
+        n = len(msgs)
+        b_list = [m.encode("utf-8") if isinstance(m, str) else m for m in msgs]
+        ptrs = (ctypes.c_char_p * n)(*b_list)
+        lens = np.array([len(b) for b in b_list], dtype=np.int32)
+        out = np.zeros((n, 32), dtype=np.uint8)
+        self._lib.aura_crypto_blake3_batch(n, ptrs, lens.ctypes.data, out.ctypes.data)
+        return out
+
+    def vid_optical_flow_lk(self, img0_gray, img1_gray, n_levels: int | None = None,
+                            win_r: int = 3, n_iters: int = 6, max_disp: float = 8.0):
+        import numpy as np
+        i0 = np.ascontiguousarray(img0_gray, dtype=np.float32)
+        i1 = np.ascontiguousarray(img1_gray, dtype=np.float32)
+        h, w = i0.shape
+        if n_levels is None:
+            n_levels = self.ctrl_vid_of_pyramid_levels(w, h, float(max_disp)) if self._ctrl is not None else 3
+        u = np.zeros((h, w), dtype=np.float32)
+        v = np.zeros((h, w), dtype=np.float32)
+        self._lib.aura_vid_optical_flow_lk(w, h, i0.ctypes.data, i1.ctypes.data, int(n_levels), int(win_r), int(n_iters), u.ctypes.data, v.ctypes.data)
+        return u, v
+
+    def phy5g_channel_est_ls_mmse(self, rx_grid, pilot_tx, pilot_step: int | None = None,
+                                  noise_var: float = 1e-2, corr_len: float = 0.0,
+                                  delay_spread_ns: float = 300.0, subc_spacing_khz: float = 30.0):
+        import numpy as np
+        rx = np.ascontiguousarray(rx_grid, dtype=np.complex128)
+        pt = np.ascontiguousarray(pilot_tx, dtype=np.complex128)
+        n_sym, n_sc = rx.shape
+        if pilot_step is None:
+            pilot_step = self.ctrl_phy5g_pilot_spacing(delay_spread_ns, subc_spacing_khz) if self._ctrl is not None else 4
+        rx_r = np.ascontiguousarray(rx.real, dtype=np.float64)
+        rx_i = np.ascontiguousarray(rx.imag, dtype=np.float64)
+        pt_r = np.ascontiguousarray(pt.real, dtype=np.float64)
+        pt_i = np.ascontiguousarray(pt.imag, dtype=np.float64)
+        hr = np.zeros((n_sym, n_sc), dtype=np.float64)
+        hi = np.zeros((n_sym, n_sc), dtype=np.float64)
+        er = np.zeros((n_sym, n_sc), dtype=np.float64)
+        ei = np.zeros((n_sym, n_sc), dtype=np.float64)
+        self._lib.aura_phy5g_channel_est_ls_mmse(
+            n_sym, n_sc, int(pilot_step),
+            rx_r.ctypes.data, rx_i.ctypes.data, pt_r.ctypes.data, pt_i.ctypes.data,
+            float(noise_var), float(corr_len),
+            hr.ctypes.data, hi.ctypes.data, er.ctypes.data, ei.ctypes.data,
+        )
+        return hr + 1j * hi, er + 1j * ei
+
+    def rob_mpc_2d_track(self, cur_state, ref_xyth, ref_vw, dt: float = 0.1,
+                         horizon: int | None = None, lookahead_m: float = 4.0,
+                         q_pos: float = 10.0, q_theta: float = 2.0, r_v: float = 0.1, r_w: float = 0.1,
+                         v_min: float = -1.0, v_max: float = 5.0, w_min: float = -2.0, w_max: float = 2.0):
+        import numpy as np
+        cs = np.ascontiguousarray(cur_state, dtype=np.float64)
+        rxy = np.ascontiguousarray(ref_xyth, dtype=np.float64)
+        rvw = np.ascontiguousarray(ref_vw, dtype=np.float64)
+        if horizon is None:
+            spd = float(np.mean(np.abs(rvw[:, 0]))) if len(rvw) > 0 else 1.0
+            h_plan = self.ctrl_rob_mpc_horizon(spd, dt, lookahead_m) if self._ctrl is not None else 10
+            horizon = min(len(rxy), h_plan)
+        ov = np.zeros(horizon, dtype=np.float64)
+        ow = np.zeros(horizon, dtype=np.float64)
+        self._lib.aura_rob_mpc_2d_track(
+            cs.ctypes.data, int(horizon), rxy.ctypes.data, rvw.ctypes.data, float(dt),
+            float(q_pos), float(q_theta), float(r_v), float(r_w),
+            float(v_min), float(v_max), float(w_min), float(w_max),
+            ov.ctypes.data, ow.ctypes.data,
+        )
+        return ov, ow

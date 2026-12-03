@@ -1232,6 +1232,141 @@ AURA_API int aura_crypto_merkle_root_sha256(
     const uint8_t* leaf_hashes,
     uint8_t out_root[32]);
 
+
+/* ---------------- v1.6.0 Ultra Cross-Domain Kernels ---------------- */
+AURA_API int aura_opt_qp_admm(
+    int n,
+    const double* P,
+    const double* q,
+    const double* lb,
+    const double* ub,
+    int use_sum_eq,
+    double eq_sum,
+    double rho,
+    int max_iter,
+    double tol,
+    double* out_x,
+    double* out_obj,
+    int* out_iters);
+
+AURA_API int aura_sci_interp_cubic_spline(
+    int n_knots,
+    const double* x,
+    const double* y,
+    int n_eval,
+    const double* xq,
+    double* out_y,
+    double* out_dy);
+
+AURA_API int aura_fin_implied_vol_batch(
+    int n,
+    const double* spot,
+    const double* strike,
+    const double* r,
+    const double* q,
+    const double* T,
+    const double* mkt_price,
+    const int32_t* is_call,
+    double init_guess,
+    double tol,
+    int max_iter,
+    double* out_iv);
+
+AURA_API int aura_fin_markowitz_frontier(
+    int n_assets,
+    const double* mu,
+    const double* cov,
+    int n_portfolios,
+    const double* risk_aversions,
+    double w_min,
+    double w_max,
+    double rf,
+    double* out_weights,
+    double* out_ret,
+    double* out_vol,
+    double* out_sharpe);
+
+AURA_API int aura_vec_pq_build_search_f32(
+    int n_db,
+    int n_q,
+    int dim,
+    int k,
+    int n_sub,
+    int ks,
+    int kmeans_iters,
+    const float* db,
+    const float* queries,
+    int32_t* out_ids,
+    float* out_dists);
+
+AURA_API int aura_zk_kzg_commit_bn254(
+    int n_coeffs,
+    const uint64_t* srs_x,
+    const uint64_t* srs_y,
+    const uint64_t* coeffs,
+    int window_bits,
+    uint64_t out_x[4],
+    uint64_t out_y[4],
+    int* out_is_inf);
+
+AURA_API int aura_zk_kzg_open_bn254(
+    int n_coeffs,
+    const uint64_t* srs_x,
+    const uint64_t* srs_y,
+    const uint64_t* coeffs,
+    const uint64_t z_point[4],
+    int window_bits,
+    uint64_t out_eval[4],
+    uint64_t out_proof_x[4],
+    uint64_t out_proof_y[4],
+    int* out_proof_is_inf);
+
+AURA_API int aura_crypto_blake3_batch(
+    int n_msgs,
+    const uint8_t* const* msgs,
+    const int32_t* msg_lens,
+    uint8_t* out_digests);
+
+AURA_API int aura_vid_optical_flow_lk(
+    int w, int h,
+    const float* img0_gray,
+    const float* img1_gray,
+    int n_levels,
+    int win_r,
+    int n_iters,
+    float* out_u,
+    float* out_v);
+
+AURA_API int aura_phy5g_channel_est_ls_mmse(
+    int n_sym,
+    int n_sc,
+    int pilot_step,
+    const double* rx_re,
+    const double* rx_im,
+    const double* pilot_tx_re,
+    const double* pilot_tx_im,
+    double noise_var,
+    double corr_len,
+    double* out_h_re,
+    double* out_h_im,
+    double* out_eq_re,
+    double* out_eq_im);
+
+AURA_API int aura_rob_mpc_2d_track(
+    const double cur_state[3],
+    int horizon,
+    const double* ref_xyth,
+    const double* ref_vw,
+    double dt,
+    double q_pos,
+    double q_theta,
+    double r_v,
+    double r_w,
+    double v_min, double v_max,
+    double w_min, double w_max,
+    double* out_v,
+    double* out_w);
+
 #ifdef __cplusplus
 }
 #endif
