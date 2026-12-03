@@ -253,3 +253,15 @@ func aura_ctrl_graph_pr_converged(l1Diff C.double, tol C.double, iterIdx C.int, 
 	}
 	return 0
 }
+
+// ---- v1.1 zkSNARK Control Plane ----
+
+//export aura_ctrl_zk_msm_window_bits
+func aura_ctrl_zk_msm_window_bits(nPoints C.int) C.int {
+	return C.int(ctrl_zk_msm_window_bits(int(nPoints)))
+}
+
+//export aura_ctrl_zk_ntt_pad_size
+func aura_ctrl_zk_ntt_pad_size(lenA C.int, lenB C.int) C.int {
+	return C.int(ctrl_zk_ntt_pad_size(int(lenA), int(lenB)))
+}

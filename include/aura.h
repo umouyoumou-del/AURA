@@ -961,6 +961,31 @@ AURA_API int aura_graph_community_lpa(
     int32_t* out_labels,
     double* out_modularity);
 
+
+/* ============================================================================
+ * AURA v1.1 Zero-Knowledge Proof (zkSNARK / STARK) Kernels (NTT & BN254 MSM)
+ * ============================================================================ */
+
+/* Goldilocks 64-bit prime field (p = 2^64 - 2^32 + 1) in-place Radix-2 NTT/INTT */
+AURA_API int aura_zk_ntt_u64(uint64_t* a, int n, int inverse);
+
+/* O(N log N) polynomial multiplication over Goldilocks F_p via NTT */
+AURA_API int aura_zk_poly_mul_ntt_u64(
+    const uint64_t* a, int na,
+    const uint64_t* b, int nb,
+    uint64_t* out);
+
+/* BN254 (alt_bn128) G1 Pippenger Multi-Scalar Multiplication (4 x uint64 LE limbs) */
+AURA_API int aura_zk_msm_bn254(
+    int n,
+    const uint64_t* pts_x,
+    const uint64_t* pts_y,
+    const uint64_t* scalars,
+    int window_bits,
+    uint64_t out_x[4],
+    uint64_t out_y[4],
+    int* out_is_inf);
+
 #ifdef __cplusplus
 }
 #endif

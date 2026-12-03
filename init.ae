@@ -1,4 +1,4 @@
-# AURA (Aether Unified Runtime Architecture) v1.0.0
+# AURA (Aether Unified Runtime Architecture) v1.1.0
 # Install via: aether install https://github.com/umouyoumou-del/AURA --as aura
 #
 # Dual-purpose Aether module:
@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "1.0.0-init.ae"
+    return "1.1.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -26,7 +26,7 @@ def native_available() -> bool:
 def info() -> str:
     if tensor.aura_available():
         return tensor.aura_info()
-    return "AURA 1.0.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
+    return "AURA 1.1.0 (pure Aether fallback; build libaura.so and set AURA_LIB_PATH for native FFI)"
 
 def set_threads(n: int) -> int:
     return tensor.aura_set_threads(n)
@@ -377,3 +377,31 @@ def ctrl_graph_pr_converged(l1_diff: float, tol: float, iter_idx: int, max_iter:
     if iter_idx >= max_iter:
         return true
     return false
+
+# ==============================================================================
+# v1.1 CPU Control Plane — zkSNARK Proving (MSM Window & NTT Domain Sizing)
+# ==============================================================================
+
+def ctrl_zk_msm_window_bits(n_points: int) -> int:
+    """Choose optimal Pippenger bucket window width c for MSM of size n_points."""
+    if n_points <= 32:
+        return 4
+    if n_points <= 256:
+        return 6
+    if n_points <= 1024:
+        return 8
+    if n_points <= 8192:
+        return 10
+    if n_points <= 65536:
+        return 12
+    return 14
+
+def ctrl_zk_ntt_pad_size(len_a: int, len_b: int) -> int:
+    """Return smallest power-of-2 NTT domain size >= len_a + len_b - 1."""
+    need = len_a + len_b - 1
+    if need <= 1:
+        return 1
+    n = 1
+    while n < need:
+        n = n * 2
+    return n

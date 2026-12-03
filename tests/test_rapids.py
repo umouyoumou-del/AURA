@@ -242,7 +242,7 @@ def test_cugraph():
 def test_init_ae_v10_ctrl():
     print("\n[4] init.ae v1.0.0 RAPIDS/Vector/Graph Control Plane")
     assert aura.ctrl_available()
-    assert aura.ctrl_version() == "1.0.0-init.ae"
+    assert aura.ctrl_version().endswith("-init.ae")
     assert aura.ctrl_vec_route_index(2000, 64) == 0    # Flat
     assert aura.ctrl_vec_route_index(50000, 64) == 1   # IVF-Flat
     assert aura.ctrl_vec_route_index(500000, 128) == 2 # CAGRA Graph

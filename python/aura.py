@@ -594,6 +594,22 @@ class Aura:
         ]
         self._lib.aura_graph_community_lpa.restype = ctypes.c_int
 
+
+        # ---- v1.1 zkSNARK Kernels (Goldilocks NTT & BN254 Pippenger MSM) ----
+        self._lib.aura_zk_ntt_u64.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        self._lib.aura_zk_ntt_u64.restype = ctypes.c_int
+
+        self._lib.aura_zk_poly_mul_ntt_u64.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_poly_mul_ntt_u64.restype = ctypes.c_int
+
+        self._lib.aura_zk_msm_bn254.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self._lib.aura_zk_msm_bn254.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -638,6 +654,10 @@ class Aura:
                 self._ctrl.aura_ctrl_vec_plan_nprobe.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_graph_pr_converged.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int]
                 self._ctrl.aura_ctrl_graph_pr_converged.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_zk_msm_window_bits.argtypes = [ctypes.c_int]
+                self._ctrl.aura_ctrl_zk_msm_window_bits.restype = ctypes.c_int
+                self._ctrl.aura_ctrl_zk_ntt_pad_size.argtypes = [ctypes.c_int, ctypes.c_int]
+                self._ctrl.aura_ctrl_zk_ntt_pad_size.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
 
@@ -1710,3 +1730,37 @@ class Aura:
 
     def ctrl_graph_pr_converged(self, l1_diff: float, tol: float, it: int, max_iter: int) -> bool:
         return bool(self._ctrl.aura_ctrl_graph_pr_converged(float(l1_diff), float(tol), int(it), int(max_iter)))
+
+
+    # -------- v1.1 zkSNARK Wrappers (Goldilocks NTT & BN254 Pippenger MSM) --------
+
+    def zk_ntt(self, a, inverse: bool = False):
+        self._lib.aura_zk_ntt_u64(a.ctypes.data, len(a), 1 if inverse else 0)
+
+    def zk_poly_mul(self, a, b):
+        import numpy as np
+        a = np.ascontiguousarray(a, dtype=np.uint64)
+        b = np.ascontiguousarray(b, dtype=np.uint64)
+        out = np.zeros(len(a) + len(b) - 1, dtype=np.uint64)
+        self._lib.aura_zk_poly_mul_ntt_u64(a.ctypes.data, len(a), b.ctypes.data, len(b), out.ctypes.data)
+        return out
+
+    def zk_msm_bn254(self, pts_x, pts_y, scalars, window_bits: int = 0):
+        import numpy as np
+        px = np.ascontiguousarray(pts_x, dtype=np.uint64)
+        py = np.ascontiguousarray(pts_y, dtype=np.uint64)
+        sc = np.ascontiguousarray(scalars, dtype=np.uint64)
+        ox = np.zeros(4, dtype=np.uint64)
+        oy = np.zeros(4, dtype=np.uint64)
+        is_inf = ctypes.c_int(0)
+        self._lib.aura_zk_msm_bn254(
+            len(px), px.ctypes.data, py.ctypes.data, sc.ctypes.data,
+            int(window_bits), ox.ctypes.data, oy.ctypes.data, ctypes.byref(is_inf),
+        )
+        return ox, oy, bool(is_inf.value)
+
+    def ctrl_zk_msm_window_bits(self, n_points: int) -> int:
+        return int(self._ctrl.aura_ctrl_zk_msm_window_bits(int(n_points)))
+
+    def ctrl_zk_ntt_pad_size(self, len_a: int, len_b: int) -> int:
+        return int(self._ctrl.aura_ctrl_zk_ntt_pad_size(int(len_a), int(len_b)))
