@@ -10,13 +10,13 @@ from aura import Aura
 
 def main():
     a = Aura()
-    assert a.ctrl_version() == "2.0.0-init.ae", f"Unexpected ctrl_version: {a.ctrl_version()}"
+    assert a.ctrl_version().endswith("-init.ae") and a.ctrl_version() >= "2.0.0-init.ae", f"Unexpected ctrl_version: {a.ctrl_version()}"
     a.ctrl_reset_stats()
     rng = np.random.default_rng(20)
 
     # 1. Native C-level init.ae auto-discovery (libaura.so -> libaura_ctrl.so direct C bridge!)
     ninfo = a.native_ctrl_info()
-    assert ninfo["available"] and ninfo["version"] == "2.0.0-init.ae", f"Native C ctrl failed: {ninfo}"
+    assert ninfo["available"] and ninfo["version"].endswith("-init.ae"), f"Native C ctrl failed: {ninfo}"
     print(f"[1] Native C-Level init.ae Bridge: available={ninfo['available']}, version={ninfo['version']}")
 
     # 2. 64-Byte Cacheline-Aligned Arena Pool (1,000 zero-malloc reset cycles)

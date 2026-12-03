@@ -470,3 +470,16 @@ func aura_ctrl_llm_kv_quant_mode(ctx_len C.int, vram_budget_mb C.int) C.int {
 func aura_ctrl_het_select_device(has_gpu C.int, has_npu C.int, flops C.double, arith_intensity C.double) C.int {
 	return C.int(ctrl_het_select_device(has_gpu != 0, has_npu != 0, float64(flops), float64(arith_intensity)))
 }
+
+//export aura_ctrl_ling3_prefer_host_moe
+func aura_ctrl_ling3_prefer_host_moe(n_tokens C.int, layer_bytes_mb C.int, pcie_gbps C.double, cpu_threads C.int) C.int {
+	if ctrl_ling3_prefer_host_moe(int(n_tokens), int(layer_bytes_mb), float64(pcie_gbps), int(cpu_threads)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_lora_stream_chunk_tokens
+func aura_ctrl_lora_stream_chunk_tokens(seq_len C.int, vram_free_mb C.int, hidden_size C.int) C.int {
+	return C.int(ctrl_lora_stream_chunk_tokens(int(seq_len), int(vram_free_mb), int(hidden_size)))
+}

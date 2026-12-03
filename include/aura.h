@@ -1786,6 +1786,76 @@ AURA_API int aura_comm_moe_alltoall_f32(
     int32_t* out_recv_counts,
     float* const* out_recv_bufs);
 
+/* ---------------- v2.1.0 Ling-3.0 / MimiCat V1 INT4 MoE & Streaming LoRA ---------------- */
+AURA_API int aura_dequant_pack_int4_bf16_f32(
+    const int32_t* w_packed,
+    const uint16_t* w_scale_bf16,
+    float* out_f32,
+    int rows,
+    int cols,
+    int group_size);
+
+AURA_API int aura_gemm_pack_int4_bf16_f32(
+    const int32_t* w_packed,
+    const uint16_t* w_scale_bf16,
+    const float* x,
+    float* y,
+    int M,
+    int N,
+    int K,
+    int group_size,
+    int trans_w);
+
+AURA_API int aura_moe_ling3_int4_grouped_f32(
+    const int32_t* gu_packed,
+    const uint16_t* gu_scale_bf16,
+    const int32_t* down_packed,
+    const uint16_t* down_scale_bf16,
+    const float* x,
+    const int32_t* topk_idx,
+    const float* topk_weights,
+    float* out,
+    int n_tokens,
+    int hidden_size,
+    int inter_size,
+    int n_experts,
+    int top_k,
+    int group_size,
+    float swiglu_limit);
+
+AURA_API int aura_moe_ling3_int4_bwd_dx_f32(
+    const int32_t* gu_packed,
+    const uint16_t* gu_scale_bf16,
+    const int32_t* down_packed,
+    const uint16_t* down_scale_bf16,
+    const float* x,
+    const float* d_out,
+    const int32_t* topk_idx,
+    const float* topk_weights,
+    float* out_dx,
+    float* out_dwts,
+    int n_tokens,
+    int hidden_size,
+    int inter_size,
+    int n_experts,
+    int top_k,
+    int group_size,
+    float swiglu_limit);
+
+AURA_API int aura_opt_adamw_step_f32(
+    float* param,
+    const float* grad,
+    float* exp_avg,
+    float* exp_avg_sq,
+    size_t count,
+    float lr,
+    float beta1,
+    float beta2,
+    float eps,
+    float weight_decay,
+    int step,
+    float grad_scale);
+
 #ifdef __cplusplus
 }
 #endif

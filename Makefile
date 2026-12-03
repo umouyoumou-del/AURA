@@ -28,7 +28,8 @@ SRCS := \
 	src/aura_v17_apex.cpp \
 	src/aura_v18_zenith.cpp \
 	src/aura_v19_npu.cpp \
-	src/aura_v20_runtime.cpp
+	src/aura_v20_runtime.cpp \
+	src/aura_v21_ling3_int4.cpp
 
 OBJS := $(patsubst src/%.cpp,build/%.o,$(SRCS))
 
@@ -51,7 +52,8 @@ TEST_SUITES := \
 	test_v17_apex.py \
 	test_v18_zenith.py \
 	test_v19_npu_hal.py \
-	test_v20_flagship.py
+	test_v20_flagship.py \
+	test_v21_ling3_int4.py
 
 .PHONY: all ctrl test test-all clean
 
@@ -90,4 +92,4 @@ test-all: libaura.$(LIBEXT)
 		echo ">>> Running tests/$$t"; \
 		python3 tests/$$t > /dev/null || exit 1; \
 	done
-	@echo "ALL 19 AURA v2.0 FLAGSHIP VERIFICATION SUITES PASSED!"
+	@echo "ALL 20 AURA v2.1 FLAGSHIP VERIFICATION SUITES PASSED!"

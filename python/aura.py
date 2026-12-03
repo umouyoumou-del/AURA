@@ -1131,6 +1131,39 @@ class Aura:
         ]
         self._lib.aura_comm_moe_alltoall_f32.restype = ctypes.c_int
 
+        # v2.1.0 Ling-3.0 / MimiCat V1 INT4 MoE & Streaming LoRA
+        self._lib.aura_dequant_pack_int4_bf16_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_dequant_pack_int4_bf16_f32.restype = ctypes.c_int
+        self._lib.aura_gemm_pack_int4_bf16_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_gemm_pack_int4_bf16_f32.restype = ctypes.c_int
+        self._lib.aura_moe_ling3_int4_grouped_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_float,
+        ]
+        self._lib.aura_moe_ling3_int4_grouped_f32.restype = ctypes.c_int
+        self._lib.aura_moe_ling3_int4_bwd_dx_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_float,
+        ]
+        self._lib.aura_moe_ling3_int4_bwd_dx_f32.restype = ctypes.c_int
+        self._lib.aura_opt_adamw_step_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.c_float, ctypes.c_float, ctypes.c_int, ctypes.c_float,
+        ]
+        self._lib.aura_opt_adamw_step_f32.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -1253,6 +1286,12 @@ class Aura:
                 self._ctrl.aura_ctrl_llm_kv_quant_mode.restype = ctypes.c_int
                 self._ctrl.aura_ctrl_het_select_device.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_double]
                 self._ctrl.aura_ctrl_het_select_device.restype = ctypes.c_int
+                if hasattr(self._ctrl, "aura_ctrl_ling3_prefer_host_moe"):
+                    self._ctrl.aura_ctrl_ling3_prefer_host_moe.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int]
+                    self._ctrl.aura_ctrl_ling3_prefer_host_moe.restype = ctypes.c_int
+                if hasattr(self._ctrl, "aura_ctrl_lora_stream_chunk_tokens"):
+                    self._ctrl.aura_ctrl_lora_stream_chunk_tokens.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                    self._ctrl.aura_ctrl_lora_stream_chunk_tokens.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -3948,3 +3987,121 @@ class Aura:
         if rc != 0:
             raise RuntimeError(f"aura_comm_moe_alltoall_f32 failed with code {rc}")
         return out_rc, r_arrs
+
+    # -------- v2.1.0 Ling-3.0 / MimiCat V1 INT4 MoE & Streaming LoRA Wrappers --------
+
+    def ctrl_ling3_prefer_host_moe(self, n_tokens: int, layer_bytes_mb: int = 1433, pcie_gbps: float = 16.0, cpu_threads: int = 0) -> bool:
+        th = int(cpu_threads) if cpu_threads > 0 else self.info()["active_threads"]
+        if self._ctrl is not None and hasattr(self._ctrl, "aura_ctrl_ling3_prefer_host_moe"):
+            res = bool(self._ctrl.aura_ctrl_ling3_prefer_host_moe(int(n_tokens), int(layer_bytes_mb), float(pcie_gbps), th))
+            return self._record_ctrl("ling3_prefer_host_moe", res, n_tokens=n_tokens, layer_bytes_mb=layer_bytes_mb)
+        return n_tokens <= 32
+
+    def ctrl_lora_stream_chunk_tokens(self, seq_len: int, vram_free_mb: int, hidden_size: int) -> int:
+        if self._ctrl is not None and hasattr(self._ctrl, "aura_ctrl_lora_stream_chunk_tokens"):
+            res = int(self._ctrl.aura_ctrl_lora_stream_chunk_tokens(int(seq_len), int(vram_free_mb), int(hidden_size)))
+            return self._record_ctrl("lora_stream_chunk_tokens", res, seq_len=seq_len, vram_free_mb=vram_free_mb)
+        return min(seq_len, 2048)
+
+    def dequant_pack_int4_bf16(self, w_packed, w_scale_bf16_u16, group_size: int = 32):
+        import numpy as np
+        wp = np.ascontiguousarray(w_packed, dtype=np.int32)
+        ws = np.ascontiguousarray(w_scale_bf16_u16, dtype=np.uint16)
+        rows = wp.shape[0]
+        cols = wp.shape[1] * 8
+        out = np.empty((rows, cols), dtype=np.float32)
+        rc = self._lib.aura_dequant_pack_int4_bf16_f32(wp.ctypes.data, ws.ctypes.data, out.ctypes.data, rows, cols, int(group_size))
+        if rc != 0:
+            raise RuntimeError(f"aura_dequant_pack_int4_bf16_f32 failed: {rc}")
+        return out
+
+    def gemm_pack_int4_bf16(self, x, w_packed, w_scale_bf16_u16, group_size: int = 32, trans_w: bool = False):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        wp = np.ascontiguousarray(w_packed, dtype=np.int32)
+        ws = np.ascontiguousarray(w_scale_bf16_u16, dtype=np.uint16)
+        M = xa.shape[0]
+        N = wp.shape[0]
+        K = wp.shape[1] * 8
+        out = np.empty((M, K if trans_w else N), dtype=np.float32)
+        rc = self._lib.aura_gemm_pack_int4_bf16_f32(
+            wp.ctypes.data, ws.ctypes.data, xa.ctypes.data, out.ctypes.data,
+            M, N, K, int(group_size), 1 if trans_w else 0,
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_gemm_pack_int4_bf16_f32 failed: {rc}")
+        return out
+
+    def moe_ling3_int4_grouped(self, x, gu_packed, gu_scale_u16, down_packed, down_scale_u16,
+                               topk_idx, topk_weights, group_size: int = 32, swiglu_limit: float | None = None):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        gup = np.ascontiguousarray(gu_packed, dtype=np.int32)
+        gus = np.ascontiguousarray(gu_scale_u16, dtype=np.uint16)
+        dp = np.ascontiguousarray(down_packed, dtype=np.int32)
+        ds = np.ascontiguousarray(down_scale_u16, dtype=np.uint16)
+        idx = np.ascontiguousarray(topk_idx, dtype=np.int32)
+        wts = np.ascontiguousarray(topk_weights, dtype=np.float32)
+        T, D = xa.shape
+        E = gup.shape[0]
+        inter = gup.shape[1] // 2
+        k = idx.shape[1]
+        if self._ctrl is not None:
+            layer_mb = max(1, int((gup.nbytes + dp.nbytes) // (1024 * 1024)))
+            self.ctrl_ling3_prefer_host_moe(T, layer_mb)
+        out = np.empty((T, D), dtype=np.float32)
+        lim = float(swiglu_limit) if (swiglu_limit is not None and swiglu_limit > 0) else 0.0
+        rc = self._lib.aura_moe_ling3_int4_grouped_f32(
+            gup.ctypes.data, gus.ctypes.data, dp.ctypes.data, ds.ctypes.data,
+            xa.ctypes.data, idx.ctypes.data, wts.ctypes.data, out.ctypes.data,
+            T, D, inter, E, k, int(group_size), ctypes.c_float(lim),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_moe_ling3_int4_grouped_f32 failed: {rc}")
+        return out
+
+    def moe_ling3_int4_bwd_dx(self, x, d_out, gu_packed, gu_scale_u16, down_packed, down_scale_u16,
+                              topk_idx, topk_weights, group_size: int = 32, swiglu_limit: float | None = None,
+                              need_dwts: bool = True):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        dy = np.ascontiguousarray(d_out, dtype=np.float32)
+        gup = np.ascontiguousarray(gu_packed, dtype=np.int32)
+        gus = np.ascontiguousarray(gu_scale_u16, dtype=np.uint16)
+        dp = np.ascontiguousarray(down_packed, dtype=np.int32)
+        ds = np.ascontiguousarray(down_scale_u16, dtype=np.uint16)
+        idx = np.ascontiguousarray(topk_idx, dtype=np.int32)
+        wts = np.ascontiguousarray(topk_weights, dtype=np.float32)
+        T, D = xa.shape
+        E = gup.shape[0]
+        inter = gup.shape[1] // 2
+        k = idx.shape[1]
+        dx = np.empty((T, D), dtype=np.float32)
+        dwts = np.empty((T, k), dtype=np.float32) if need_dwts else None
+        lim = float(swiglu_limit) if (swiglu_limit is not None and swiglu_limit > 0) else 0.0
+        rc = self._lib.aura_moe_ling3_int4_bwd_dx_f32(
+            gup.ctypes.data, gus.ctypes.data, dp.ctypes.data, ds.ctypes.data,
+            xa.ctypes.data, dy.ctypes.data, idx.ctypes.data, wts.ctypes.data,
+            dx.ctypes.data, dwts.ctypes.data if dwts is not None else None,
+            T, D, inter, E, k, int(group_size), ctypes.c_float(lim),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_moe_ling3_int4_bwd_dx_f32 failed: {rc}")
+        return (dx, dwts) if need_dwts else dx
+
+    def opt_adamw_step(self, param, grad, exp_avg, exp_avg_sq, lr: float = 1e-4,
+                       beta1: float = 0.9, beta2: float = 0.999, eps: float = 1e-8,
+                       weight_decay: float = 0.0, step: int = 1, grad_scale: float = 1.0):
+        import numpy as np
+        p = np.ascontiguousarray(param, dtype=np.float32)
+        g = np.ascontiguousarray(grad, dtype=np.float32)
+        m = np.ascontiguousarray(exp_avg, dtype=np.float32)
+        v = np.ascontiguousarray(exp_avg_sq, dtype=np.float32)
+        rc = self._lib.aura_opt_adamw_step_f32(
+            p.ctypes.data, g.ctypes.data, m.ctypes.data, v.ctypes.data,
+            p.size, float(lr), float(beta1), float(beta2), float(eps),
+            float(weight_decay), int(step), float(grad_scale),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_opt_adamw_step_f32 failed: {rc}")
+        return p, m, v
