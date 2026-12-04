@@ -18,7 +18,7 @@ from tensor import Tensor
 from tensor import QTensor
 
 def version() -> str:
-    return "2.1.0-init.ae"
+    return "2.2.0-init.ae"
 
 def native_available() -> bool:
     return tensor.aura_available()
@@ -865,3 +865,48 @@ def ctrl_lora_stream_chunk_tokens(seq_len: int, vram_free_mb: int, hidden_size: 
     if aligned > seq_len:
         return seq_len
     return aligned
+
+# ==============================================================================
+# v2.2.0 DeepGEMM Control Plane — Unaligned Wave-Balanced Tile, VNNI Promo & Layout
+# ==============================================================================
+
+def ctrl_deepgemm_select_block_n(n_out: int, n_threads: int) -> int:
+    """Select DeepGEMM unaligned block-N (64, 96, 112, 128) to minimize wave quantization across cores."""
+    if n_threads <= 1 or n_out <= 64:
+        if n_out < 1:
+            return 1
+        return n_out
+    best_bn = 64
+    best_eff = 0.0
+    cands = [128, 112, 96, 64]
+    i = 0
+    while i < 4:
+        bn = cands[i]
+        if bn <= n_out:
+            tiles = (n_out + bn - 1) // bn
+            waves = (tiles + n_threads - 1) // n_threads
+            eff = float(n_out) / float(waves * n_threads * bn)
+            if eff > best_eff + 0.0001:
+                best_eff = eff
+                best_bn = bn
+        i = i + 1
+    return best_bn
+
+def ctrl_deepgemm_use_vnni_promo(isa_level: int, group_size: int, k_dim: int) -> bool:
+    """Enable DeepGEMM 1xG INT8 + VNNI two-level FP32 promotion when AVX-512 VNNI (isa>=6) is active."""
+    if isa_level < 6:
+        return false
+    if group_size < 32 or (group_size % 32) != 0:
+        return false
+    if k_dim < 32 or (k_dim % 32) != 0:
+        return false
+    return true
+
+def ctrl_deepgemm_moe_layout(n_tokens: int, n_experts: int, is_graph_decode: bool) -> int:
+    """Select MoE grouped GEMM layout: 0=m_grouped_masked (decode/graph), 1=m_grouped_contiguous (prefill/train)."""
+    if is_graph_decode:
+        return 0
+    if n_tokens <= 2 and n_experts >= 16:
+        return 0
+    return 1
+

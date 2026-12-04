@@ -1856,6 +1856,66 @@ AURA_API int aura_opt_adamw_step_f32(
     int step,
     float grad_scale);
 
+/* ---------------- v2.2.0 DeepGEMM-Inspired Two-Level VNNI & Grouped MoE Engine ---------------- */
+AURA_API int aura_deepgemm_pack_int4_f32(
+    const int32_t* w_packed,
+    const uint16_t* w_scale_bf16,
+    const float* x,
+    float* y,
+    int M,
+    int N,
+    int K,
+    int group_size);
+
+AURA_API int aura_deepgemm_m_grouped_contiguous_int4_f32(
+    const int32_t* w_packed,
+    const uint16_t* w_scale_bf16,
+    const float* x_contig,
+    const int32_t* expert_offsets,
+    float* y_contig,
+    int n_experts,
+    int N,
+    int K,
+    int group_size);
+
+AURA_API int aura_deepgemm_m_grouped_masked_int4_f32(
+    const int32_t* w_packed,
+    const uint16_t* w_scale_bf16,
+    const float* x_masked,
+    const int32_t* masked_m,
+    float* y_masked,
+    int n_experts,
+    int max_m,
+    int N,
+    int K,
+    int group_size);
+
+AURA_API int aura_deepgemm_k_grouped_tn_f32(
+    const float* a_contig,
+    const float* b_contig,
+    const int32_t* expert_offsets,
+    float* out_dw,
+    int n_experts,
+    int M_out,
+    int N_out);
+
+AURA_API int aura_deepgemm_moe_ling3_int4_f32(
+    const int32_t* gu_packed,
+    const uint16_t* gu_scale_bf16,
+    const int32_t* down_packed,
+    const uint16_t* down_scale_bf16,
+    const float* x,
+    const int32_t* topk_idx,
+    const float* topk_weights,
+    float* out,
+    int n_tokens,
+    int hidden_size,
+    int inter_size,
+    int n_experts,
+    int top_k,
+    int group_size,
+    float swiglu_limit);
+
 #ifdef __cplusplus
 }
 #endif

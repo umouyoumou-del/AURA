@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aura-runtime"
-version = "2.1.0"
+version = "2.2.0"
 description = "AURA (Aether Unified Runtime Architecture) — Zero-dependency C++17/SIMD/NPU/GPU data plane + Aether init.ae control plane"
 readme = "README.md"
 requires-python = ">=3.10"

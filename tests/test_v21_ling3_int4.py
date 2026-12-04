@@ -62,7 +62,7 @@ def ref_grouped_moe(x, w_gu, w_d, idx, wts, limit=None):
 def main() -> None:
     a = Aura()
     assert a.ctrl_available(), "libaura_ctrl.so must be loaded"
-    assert a.ctrl_version() == "2.1.0-init.ae", f"Expected 2.1.0-init.ae, got {a.ctrl_version()}"
+    assert a.ctrl_version().endswith("-init.ae") and a.ctrl_version() >= "2.1.0-init.ae", f"Expected 2.1.0-init.ae, got {a.ctrl_version()}"
 
     # 1. init.ae v2.1.0 control-plane checks
     assert a.ctrl_ling3_prefer_host_moe(1, 1433, 16.0, 8) is True

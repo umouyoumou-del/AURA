@@ -1164,6 +1164,35 @@ class Aura:
         ]
         self._lib.aura_opt_adamw_step_f32.restype = ctypes.c_int
 
+        # v2.2.0 DeepGEMM-Inspired Two-Level VNNI & Grouped MoE Engine
+        self._lib.aura_deepgemm_pack_int4_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_deepgemm_pack_int4_f32.restype = ctypes.c_int
+        self._lib.aura_deepgemm_m_grouped_contiguous_int4_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_deepgemm_m_grouped_contiguous_int4_f32.restype = ctypes.c_int
+        self._lib.aura_deepgemm_m_grouped_masked_int4_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_deepgemm_m_grouped_masked_int4_f32.restype = ctypes.c_int
+        self._lib.aura_deepgemm_k_grouped_tn_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        self._lib.aura_deepgemm_k_grouped_tn_f32.restype = ctypes.c_int
+        self._lib.aura_deepgemm_moe_ling3_int4_f32.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_float,
+        ]
+        self._lib.aura_deepgemm_moe_ling3_int4_f32.restype = ctypes.c_int
+
         # ---- Optional init.ae Compiled Control Plane (libaura_ctrl.so) ----
         self._ctrl = None
         ctrl_path = str(Path(self._lib._name).resolve().parent / "libaura_ctrl.so")
@@ -1292,6 +1321,15 @@ class Aura:
                 if hasattr(self._ctrl, "aura_ctrl_lora_stream_chunk_tokens"):
                     self._ctrl.aura_ctrl_lora_stream_chunk_tokens.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
                     self._ctrl.aura_ctrl_lora_stream_chunk_tokens.restype = ctypes.c_int
+                if hasattr(self._ctrl, "aura_ctrl_deepgemm_select_block_n"):
+                    self._ctrl.aura_ctrl_deepgemm_select_block_n.argtypes = [ctypes.c_int, ctypes.c_int]
+                    self._ctrl.aura_ctrl_deepgemm_select_block_n.restype = ctypes.c_int
+                if hasattr(self._ctrl, "aura_ctrl_deepgemm_use_vnni_promo"):
+                    self._ctrl.aura_ctrl_deepgemm_use_vnni_promo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                    self._ctrl.aura_ctrl_deepgemm_use_vnni_promo.restype = ctypes.c_int
+                if hasattr(self._ctrl, "aura_ctrl_deepgemm_moe_layout"):
+                    self._ctrl.aura_ctrl_deepgemm_moe_layout.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                    self._ctrl.aura_ctrl_deepgemm_moe_layout.restype = ctypes.c_int
             except OSError:
                 self._ctrl = None
         self._ctrl_stats: dict[str, int] = {}
@@ -4105,3 +4143,175 @@ class Aura:
         if rc != 0:
             raise RuntimeError(f"aura_opt_adamw_step_f32 failed: {rc}")
         return p, m, v
+
+    # -------- v2.2.0 DeepGEMM Two-Level VNNI, Grouped MoE & Shape-JIT Wrappers --------
+
+    def ctrl_deepgemm_select_block_n(self, n_out: int, n_threads: int = 0) -> int:
+        th = int(n_threads) if n_threads > 0 else self.info()["active_threads"]
+        if self._ctrl is not None and hasattr(self._ctrl, "aura_ctrl_deepgemm_select_block_n"):
+            res = int(self._ctrl.aura_ctrl_deepgemm_select_block_n(int(n_out), th))
+            return self._record_ctrl("deepgemm_select_block_n", res, n_out=n_out, n_threads=th)
+        return 64
+
+    def ctrl_deepgemm_use_vnni_promo(self, group_size: int = 32, k_dim: int = 2560, isa_level: int = -1) -> bool:
+        isa = int(isa_level) if isa_level >= 0 else self.info()["isa"]
+        if self._ctrl is not None and hasattr(self._ctrl, "aura_ctrl_deepgemm_use_vnni_promo"):
+            res = bool(self._ctrl.aura_ctrl_deepgemm_use_vnni_promo(isa, int(group_size), int(k_dim)))
+            return self._record_ctrl("deepgemm_use_vnni_promo", res, isa=isa, group_size=group_size, k_dim=k_dim)
+        return isa >= 6 and group_size >= 32 and (group_size % 32 == 0)
+
+    def ctrl_deepgemm_moe_layout(self, n_tokens: int, n_experts: int, is_graph_decode: bool = False) -> int:
+        if self._ctrl is not None and hasattr(self._ctrl, "aura_ctrl_deepgemm_moe_layout"):
+            res = int(self._ctrl.aura_ctrl_deepgemm_moe_layout(int(n_tokens), int(n_experts), 1 if is_graph_decode else 0))
+            return self._record_ctrl("deepgemm_moe_layout", res, n_tokens=n_tokens, n_experts=n_experts)
+        return 0 if (is_graph_decode or n_tokens <= 2) else 1
+
+    def deepgemm_pack_int4(self, x, w_packed, w_scale_u16, group_size: int = 32):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        wp = np.ascontiguousarray(w_packed, dtype=np.int32)
+        ws = np.ascontiguousarray(w_scale_u16, dtype=np.uint16)
+        M = xa.shape[0]
+        N = wp.shape[0]
+        K = wp.shape[1] * 8
+        if self._ctrl is not None:
+            self.ctrl_deepgemm_select_block_n(N)
+            self.ctrl_deepgemm_use_vnni_promo(group_size, K)
+        out = np.empty((M, N), dtype=np.float32)
+        rc = self._lib.aura_deepgemm_pack_int4_f32(
+            wp.ctypes.data, ws.ctypes.data, xa.ctypes.data, out.ctypes.data, M, N, K, int(group_size)
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_deepgemm_pack_int4_f32 failed: {rc}")
+        return out
+
+    def deepgemm_m_grouped_contiguous_int4(self, x_contig, w_packed, w_scale_u16, expert_offsets, group_size: int = 32):
+        import numpy as np
+        xc = np.ascontiguousarray(x_contig, dtype=np.float32)
+        wp = np.ascontiguousarray(w_packed, dtype=np.int32)
+        ws = np.ascontiguousarray(w_scale_u16, dtype=np.uint16)
+        offs = np.ascontiguousarray(expert_offsets, dtype=np.int32)
+        E, N, K8 = wp.shape
+        K = K8 * 8
+        total_m = int(offs[E])
+        out = np.empty((total_m, N), dtype=np.float32)
+        rc = self._lib.aura_deepgemm_m_grouped_contiguous_int4_f32(
+            wp.ctypes.data, ws.ctypes.data, xc.ctypes.data, offs.ctypes.data, out.ctypes.data,
+            E, N, K, int(group_size),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_deepgemm_m_grouped_contiguous_int4_f32 failed: {rc}")
+        return out
+
+    def deepgemm_m_grouped_masked_int4(self, x_masked, w_packed, w_scale_u16, masked_m, group_size: int = 32):
+        import numpy as np
+        xm = np.ascontiguousarray(x_masked, dtype=np.float32)
+        wp = np.ascontiguousarray(w_packed, dtype=np.int32)
+        ws = np.ascontiguousarray(w_scale_u16, dtype=np.uint16)
+        mm = np.ascontiguousarray(masked_m, dtype=np.int32)
+        E, max_m, K = xm.shape
+        N = wp.shape[1]
+        out = np.zeros((E, max_m, N), dtype=np.float32)
+        rc = self._lib.aura_deepgemm_m_grouped_masked_int4_f32(
+            wp.ctypes.data, ws.ctypes.data, xm.ctypes.data, mm.ctypes.data, out.ctypes.data,
+            E, max_m, N, K, int(group_size),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_deepgemm_m_grouped_masked_int4_f32 failed: {rc}")
+        return out
+
+    def deepgemm_k_grouped_tn(self, a_contig, b_contig, expert_offsets):
+        import numpy as np
+        ac = np.ascontiguousarray(a_contig, dtype=np.float32)
+        bc = np.ascontiguousarray(b_contig, dtype=np.float32)
+        offs = np.ascontiguousarray(expert_offsets, dtype=np.int32)
+        E = offs.shape[0] - 1
+        M_out = ac.shape[1]
+        N_out = bc.shape[1]
+        out = np.zeros((E, M_out, N_out), dtype=np.float32)
+        rc = self._lib.aura_deepgemm_k_grouped_tn_f32(
+            ac.ctypes.data, bc.ctypes.data, offs.ctypes.data, out.ctypes.data, E, M_out, N_out
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_deepgemm_k_grouped_tn_f32 failed: {rc}")
+        return out
+
+    def deepgemm_moe_ling3_int4(self, x, gu_packed, gu_scale_u16, down_packed, down_scale_u16,
+                                topk_idx, topk_weights, group_size: int = 32, swiglu_limit: float | None = None):
+        import numpy as np
+        xa = np.ascontiguousarray(x, dtype=np.float32)
+        gup = np.ascontiguousarray(gu_packed, dtype=np.int32)
+        gus = np.ascontiguousarray(gu_scale_u16, dtype=np.uint16)
+        dp = np.ascontiguousarray(down_packed, dtype=np.int32)
+        ds = np.ascontiguousarray(down_scale_u16, dtype=np.uint16)
+        idx = np.ascontiguousarray(topk_idx, dtype=np.int32)
+        wts = np.ascontiguousarray(topk_weights, dtype=np.float32)
+        T, D = xa.shape
+        E = gup.shape[0]
+        inter = gup.shape[1] // 2
+        k = idx.shape[1]
+        if self._ctrl is not None:
+            self.ctrl_deepgemm_moe_layout(T, E, False)
+            self.ctrl_deepgemm_use_vnni_promo(group_size, D)
+        out = np.empty((T, D), dtype=np.float32)
+        lim = float(swiglu_limit) if (swiglu_limit is not None and swiglu_limit > 0) else 0.0
+        rc = self._lib.aura_deepgemm_moe_ling3_int4_f32(
+            gup.ctypes.data, gus.ctypes.data, dp.ctypes.data, ds.ctypes.data,
+            xa.ctypes.data, idx.ctypes.data, wts.ctypes.data, out.ctypes.data,
+            T, D, inter, E, k, int(group_size), ctypes.c_float(lim),
+        )
+        if rc != 0:
+            raise RuntimeError(f"aura_deepgemm_moe_ling3_int4_f32 failed: {rc}")
+        return out
+
+    def deepgemm_jit_gemm_f32(self, a, b_nt):
+        """DeepGEMM-style Runtime Shape-Specialized C++ JIT: compiles constexpr (N, K) micro-kernel on demand."""
+        import hashlib, os, shutil, subprocess, numpy as np
+        aa = np.ascontiguousarray(a, dtype=np.float32)
+        bb = np.ascontiguousarray(b_nt, dtype=np.float32)
+        M, K = aa.shape
+        N = bb.shape[0]
+        if not hasattr(self, "_jit_cache"):
+            self._jit_cache = {}
+        key = (N, K)
+        if key not in self._jit_cache:
+            cxx = shutil.which("g++")
+            if not cxx:
+                return self.gemm_f32(aa, bb)
+            cache_dir = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "aura" / "jit"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            tag = hashlib.sha1(f"dg_jit_v1_{N}_{K}".encode()).hexdigest()[:12]
+            so_path = cache_dir / f"libaura_dg_jit_{N}x{K}_{tag}.so"
+            if not so_path.exists():
+                src_code = f'''#include <cstdint>
+extern "C" void aura_jit_nt(const float* __restrict__ A, const float* __restrict__ B, float* __restrict__ C, int M) {{
+    constexpr int N = {N};
+    constexpr int K = {K};
+    #pragma omp parallel for schedule(static) if (N >= 32)
+    for (int n = 0; n < N; ++n) {{
+        const float* br = B + n * K;
+        for (int m = 0; m < M; ++m) {{
+            const float* ar = A + m * K;
+            float acc = 0.0f;
+            #pragma omp simd reduction(+:acc)
+            for (int k = 0; k < K; ++k) acc += ar[k] * br[k];
+            C[m * N + n] = acc;
+        }}
+    }}
+}}
+'''
+                src_path = cache_dir / f"dg_jit_{N}x{K}_{tag}.cpp"
+                src_path.write_text(src_code, encoding="utf-8")
+                res = subprocess.run(
+                    [cxx, "-O3", "-march=native", "-std=c++17", "-fPIC", "-fopenmp", "-shared", str(src_path), "-o", str(so_path)],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+                )
+                if res.returncode != 0:
+                    return self.gemm_f32(aa, bb)
+            jlib = ctypes.CDLL(str(so_path))
+            jlib.aura_jit_nt.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+            jlib.aura_jit_nt.restype = None
+            self._jit_cache[key] = jlib.aura_jit_nt
+        out = np.empty((M, N), dtype=np.float32)
+        self._jit_cache[key](aa.ctypes.data, bb.ctypes.data, out.ctypes.data, int(M))
+        return out

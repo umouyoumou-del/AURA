@@ -483,3 +483,21 @@ func aura_ctrl_ling3_prefer_host_moe(n_tokens C.int, layer_bytes_mb C.int, pcie_
 func aura_ctrl_lora_stream_chunk_tokens(seq_len C.int, vram_free_mb C.int, hidden_size C.int) C.int {
 	return C.int(ctrl_lora_stream_chunk_tokens(int(seq_len), int(vram_free_mb), int(hidden_size)))
 }
+
+//export aura_ctrl_deepgemm_select_block_n
+func aura_ctrl_deepgemm_select_block_n(n_out C.int, n_threads C.int) C.int {
+	return C.int(ctrl_deepgemm_select_block_n(int(n_out), int(n_threads)))
+}
+
+//export aura_ctrl_deepgemm_use_vnni_promo
+func aura_ctrl_deepgemm_use_vnni_promo(isa_level C.int, group_size C.int, k_dim C.int) C.int {
+	if ctrl_deepgemm_use_vnni_promo(int(isa_level), int(group_size), int(k_dim)) {
+		return 1
+	}
+	return 0
+}
+
+//export aura_ctrl_deepgemm_moe_layout
+func aura_ctrl_deepgemm_moe_layout(n_tokens C.int, n_experts C.int, is_graph_decode C.int) C.int {
+	return C.int(ctrl_deepgemm_moe_layout(int(n_tokens), int(n_experts), is_graph_decode != 0))
+}
